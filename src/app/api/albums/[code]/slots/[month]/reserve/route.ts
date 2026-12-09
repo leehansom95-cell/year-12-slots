@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { RESERVATION_MINUTES } from "@/types";
 
@@ -14,6 +13,9 @@ export async function POST(
     return NextResponse.json({ error: "잘못된 월입니다." }, { status: 400 });
   }
 
+  const url = new URL(request.url);
+  const key = url.searchParams.get("key");
+
   const body = await request.json();
   const deviceId = body.deviceId as string | undefined;
   const authorType = body.authorType as "owner" | "friend" | undefined;
@@ -23,7 +25,7 @@ export async function POST(
   // Find album
   const { data: album } = await admin
     .from("albums")
-    .select("id, owner_id")
+    .select("id, owner_key")
     .eq("code", code)
     .maybeSingle();
 
@@ -31,13 +33,7 @@ export async function POST(
     return NextResponse.json({ error: "앨범을 찾을 수 없습니다." }, { status: 404 });
   }
 
-  // Determine if requester is owner
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  const isOwner = !!user && user.id === album.owner_id;
+  const isOwner = !!key && key === album.owner_key;
   const resolvedAuthorType = authorType ?? (isOwner ? "owner" : "friend");
 
   // For friends: check device hasn't already filled a slot in this album

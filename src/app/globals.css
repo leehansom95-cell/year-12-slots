@@ -1,55 +1,376 @@
 @import "tailwindcss";
 
+/* ── Design Tokens ── */
 :root {
-  --background: #faf8f5;
-  --foreground: #2d2520;
-  --card: #ffffff;
-  --accent: #e85d3a;
-  --accent-green: #3a8c5c;
-  --accent-yellow: #f0b429;
-  --muted: #9c8e82;
-  --border: #e8e0d8;
+  --flannel-red: #B42A22;
+  --pine-green: #1E5B32;
+  --paper: #F3EFE6;
+  --cream: #FFF9EE;
+  --ink: #2A221E;
+  --pencil-gray: #8C847C;
+
+  --font-body: var(--font-gaegu), 'Gaegu', cursive;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-accent: var(--accent);
-  --color-accent-green: var(--accent-green);
-  --color-accent-yellow: var(--accent-yellow);
-  --color-muted: var(--muted);
-  --color-border: var(--border);
+  --color-flannel-red: var(--flannel-red);
+  --color-pine-green: var(--pine-green);
+  --color-paper: var(--paper);
+  --color-cream: var(--cream);
+  --color-ink: var(--ink);
+  --color-pencil-gray: var(--pencil-gray);
 }
 
+/* ── Base ── */
 body {
-  background: var(--background);
-  color: var(--foreground);
+  font-family: var(--font-body);
+  background: var(--ink);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
 }
 
-/* 모바일 웹 기준, 데스크톱에서 가운데 430px */
+/* ── Layout ── */
 .app-container {
   max-width: 430px;
   margin: 0 auto;
   min-height: 100dvh;
+  position: relative;
 }
 
-/* 손그림 느낌의 불규칙한 보더 */
-.hand-drawn-border {
-  border: 2.5px solid var(--foreground);
+/* ══════════════════════════════════════
+   타탄 체크 플란넬 배경
+   채도 살짝 낮춰서 콘텐츠보다 안 튀게
+   ══════════════════════════════════════ */
+.plaid-bg {
+  background-color: #983a34;
+  background-image:
+    /* 세로 초록 줄 */
+    repeating-linear-gradient(
+      90deg,
+      transparent, transparent 24px,
+      rgba(30,91,50,0.38) 24px, rgba(30,91,50,0.38) 28px,
+      transparent 28px, transparent 48px,
+      rgba(30,91,50,0.18) 48px, rgba(30,91,50,0.18) 50px
+    ),
+    /* 가로 초록 줄 */
+    repeating-linear-gradient(
+      0deg,
+      transparent, transparent 24px,
+      rgba(30,91,50,0.38) 24px, rgba(30,91,50,0.38) 28px,
+      transparent 28px, transparent 48px,
+      rgba(30,91,50,0.18) 48px, rgba(30,91,50,0.18) 50px
+    ),
+    /* 얇은 노이즈 느낌 */
+    repeating-linear-gradient(
+      45deg,
+      transparent, transparent 2px,
+      rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 3px
+    );
+}
+
+/* ══════════════════════════════════════
+   종이 내지 (paper surface)
+   ══════════════════════════════════════ */
+.paper-surface {
+  background-color: var(--paper);
+  position: relative;
+  overflow: hidden;
+}
+
+/* 종이 결 텍스처 (에셋 로드 전 fallback) */
+.paper-surface::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url('/assets/textures/paper-grain.webp');
+  background-repeat: repeat;
+  background-size: 256px;
+  opacity: 0.12;
+  pointer-events: none;
+}
+
+/* 바느질 점선 테두리 */
+.stitched-border {
+  position: relative;
+}
+.stitched-border::after {
+  content: '';
+  position: absolute;
+  inset: 12px;
+  border: 2.5px dashed var(--ink);
+  border-radius: 2px;
+  opacity: 0.25;
+  pointer-events: none;
+}
+
+/* ══════════════════════════════════════
+   타이포
+   ══════════════════════════════════════ */
+.title-handwritten {
+  font-family: var(--font-body);
+  font-weight: 700;
+  color: var(--flannel-red);
+  text-shadow:
+    2px 2px 0 var(--ink),
+    -1px -1px 0 var(--ink),
+    1px -1px 0 var(--ink),
+    -1px 1px 0 var(--ink),
+    1px 1px 0 var(--ink);
+  -webkit-text-stroke: 1px var(--ink);
+  paint-order: stroke fill;
+}
+
+/* 외곽선 없는 버전 (작은 텍스트용) */
+.text-handwritten {
+  font-family: var(--font-body);
+  font-weight: 400;
+}
+
+/* ══════════════════════════════════════
+   폴라로이드 카드 (12칸 그리드 슬롯)
+   ══════════════════════════════════════ */
+.polaroid-card {
+  background: #fff;
+  border: 1.5px solid var(--ink);
+  border-radius: 2px;
+  position: relative;
+  box-shadow: 1px 2px 4px rgba(42,34,30,0.12);
+}
+
+/* 빈칸 — 연필 점선 */
+.slot-empty {
+  background: var(--cream);
+  border: 2px dashed var(--pencil-gray);
+  border-radius: 2px;
+  position: relative;
+}
+
+/* ══════════════════════════════════════
+   버튼
+   ══════════════════════════════════════ */
+.btn-crayon {
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 18px;
+  padding: 14px 24px;
+  border-radius: 6px;
+  border: 2px solid var(--ink);
+  cursor: pointer;
+  position: relative;
+  transition: transform 0.1s ease;
+  /* 크레용 질감 오버레이 */
+  background-image: url('/assets/textures/crayon-overlay.webp');
+  background-size: 128px;
+  background-blend-mode: multiply;
+}
+.btn-crayon:active {
+  transform: rotate(1.5deg) translateY(2px);
+}
+.btn-crayon:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-red {
+  background-color: var(--flannel-red);
+  color: var(--cream);
+  box-shadow: 2px 3px 0 #7a1a15;
+}
+.btn-red:active {
+  box-shadow: 1px 1px 0 #7a1a15;
+}
+
+.btn-green {
+  background-color: var(--pine-green);
+  color: var(--cream);
+  box-shadow: 2px 3px 0 #0f3a1e;
+}
+.btn-green:active {
+  box-shadow: 1px 1px 0 #0f3a1e;
+}
+
+.btn-outline-ink {
+  background-color: transparent;
+  color: var(--ink);
+  border: 2.5px solid var(--ink);
+  box-shadow: 2px 3px 0 rgba(42,34,30,0.1);
+}
+
+/* ══════════════════════════════════════
+   입력 필드
+   ══════════════════════════════════════ */
+.input-handwritten {
+  font-family: var(--font-body);
+  font-weight: 400;
+  font-size: 18px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 2.5px solid var(--ink);
   border-radius: 4px;
-  box-shadow: 2px 2px 0 var(--foreground);
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+  box-shadow: 2px 2px 0 rgba(42,34,30,0.08);
+}
+.input-handwritten:focus {
+  border-color: var(--flannel-red);
+  box-shadow: 2px 2px 0 rgba(180,42,34,0.2);
+}
+.input-handwritten::placeholder {
+  color: var(--pencil-gray);
 }
 
-/* 채워진 칸의 호버 효과 */
-.slot-card {
-  transition: transform 0.15s ease;
-}
-.slot-card:hover {
-  transform: rotate(-1deg) scale(1.02);
+/* ══════════════════════════════════════
+   말풍선 스티커 (진행도 "7/12")
+   ══════════════════════════════════════ */
+.speech-bubble {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-image: url('/assets/stickers/speech-bubble.webp');
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  padding: 6px 14px 10px;
+  font-family: var(--font-body);
+  font-weight: 700;
+  color: var(--cream);
+  font-size: 14px;
+  min-width: 56px;
+  min-height: 36px;
 }
 
-/* 크레용 텍스처 배경 */
-.paper-bg {
-  background-image: url("data:image/svg+xml,%3Csvg width='40' height='40' viewBox='0 0 40 40' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%23d4c8b8' fill-opacity='0.15'%3E%3Ccircle cx='20' cy='20' r='0.8'/%3E%3C/g%3E%3C/svg%3E");
+/* ══════════════════════════════════════
+   앨범 표지 (닫힌 상태)
+   ══════════════════════════════════════ */
+.album-cover {
+  position: relative;
+  width: 280px;
+  aspect-ratio: 3/4;
+  border-radius: 4px;
+  border: 2px solid var(--ink);
+  box-shadow: 4px 6px 12px rgba(42,34,30,0.3);
+  overflow: hidden;
+}
+
+/* 표지 천 텍스처 */
+.album-cover-texture {
+  position: absolute;
+  inset: 0;
+  background-image: url('/assets/covers/flannel-cover.webp');
+  background-size: cover;
+}
+
+/* 표지 라벨 */
+.album-cover-label {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-2deg);
+  width: 70%;
+  padding: 16px 12px;
+  background-image: url('/assets/covers/label-paper.webp');
+  background-size: cover;
+  text-align: center;
+}
+
+/* 숨 쉬듯 위아래 움직임 */
+@keyframes breathe {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+.breathe {
+  animation: breathe 4s ease-in-out infinite;
+}
+
+/* ══════════════════════════════════════
+   표지 펼침 애니메이션
+   ══════════════════════════════════════ */
+@keyframes cover-flip {
+  0% { transform: scaleX(1); }
+  100% { transform: scaleX(0); }
+}
+
+.cover-flipping {
+  transform-origin: left center;
+  animation: cover-flip 700ms steps(6) forwards;
+}
+
+/* ══════════════════════════════════════
+   카드 끼워지는 애니메이션
+   ══════════════════════════════════════ */
+@keyframes card-insert {
+  0% {
+    transform: translateY(-40px) rotate(8deg) scale(0.8);
+    opacity: 0;
+  }
+  60% {
+    transform: translateY(4px) rotate(-1deg) scale(1.02);
+    opacity: 1;
+  }
+  80% {
+    transform: translateY(-2px) rotate(0.5deg) scale(1);
+  }
+  100% {
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+}
+.card-inserting {
+  animation: card-insert 500ms ease-out forwards;
+}
+
+/* ══════════════════════════════════════
+   앨범 떨어지는 애니메이션
+   ══════════════════════════════════════ */
+@keyframes album-drop {
+  0% {
+    transform: translateY(-80px) scale(0.95);
+    opacity: 0;
+  }
+  50% {
+    transform: translateY(6px) scale(1.01);
+    opacity: 1;
+  }
+  70% {
+    transform: translateY(-3px) scale(1);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+.album-dropping {
+  animation: album-drop 600ms ease-out forwards;
+}
+
+/* ══════════════════════════════════════
+   reduced motion
+   ══════════════════════════════════════ */
+/* float animation for stickers/loading */
+@keyframes float-bob {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-6px) rotate(3deg); }
+}
+.float-anim {
+  animation: float-bob 3s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .breathe,
+  .cover-flipping,
+  .card-inserting,
+  .album-dropping {
+    animation: none !important;
+  }
+  .cover-flipping {
+    opacity: 0;
+  }
+  .card-inserting,
+  .album-dropping {
+    opacity: 1;
+    transform: none;
+  }
+  .float-anim {
+    animation: none !important;
+  }
 }

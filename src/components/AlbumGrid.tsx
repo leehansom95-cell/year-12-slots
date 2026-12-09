@@ -7,6 +7,10 @@ const MONTH_LABELS = [
   "7월", "8월", "9월", "10월", "11월", "12월",
 ];
 
+/* 칸마다 고정 기울기 (-2° ~ 2°) */
+const SLOT_ROTATIONS = [-1.2, 1.5, -0.8, 1.8, -1.5, 0.6, -2, 1.2, 0.4, -1.8, 1, -0.5];
+const TAPE_VARIANTS = ["red", "green", "cream", "brown", "yellow"];
+
 interface AlbumGridProps {
   slots: Slot[];
   isOwner: boolean;
@@ -17,58 +21,71 @@ export default function AlbumGrid({ slots, isOwner, onSlotClick }: AlbumGridProp
   const slotMap = new Map(slots.map((s) => [s.month, s]));
 
   return (
-    <div className="grid grid-cols-3 gap-3 p-4">
+    <div className="grid grid-cols-3 gap-3">
       {Array.from({ length: 12 }, (_, i) => i + 1).map((month) => {
         const slot = slotMap.get(month);
         const isFilled = slot?.status === "filled";
         const isReserved = slot?.status === "reserved";
         const isHidden = slot?.status === "hidden";
+        const rotation = SLOT_ROTATIONS[month - 1];
+        const tapeColor = TAPE_VARIANTS[(month - 1) % 5];
 
         return (
           <button
             key={month}
             onClick={() => onSlotClick(month)}
             disabled={isReserved && !isOwner}
-            className={`
-              aspect-square rounded-md relative overflow-hidden
-              transition-all duration-150
-              ${isFilled
-                ? "hand-drawn-border slot-card bg-card"
-                : isHidden && isOwner
-                  ? "border-2 border-dashed border-muted/40 opacity-50 bg-card/50"
-                  : isReserved
-                    ? "border-2 border-dashed border-accent-yellow/60 bg-accent-yellow/5"
-                    : "border-2 border-dashed border-border bg-card/80 hover:border-accent/50 hover:bg-accent/5"
-              }
-            `}
+            className="relative transition-transform duration-150 hover:scale-[1.03] focus:outline-none"
+            style={{ transform: `rotate(${rotation}deg)` }}
           >
             {isFilled && slot?.image_path ? (
-              <>
-                <img
-                  src={slot.image_path}
-                  alt={`${month}월`}
-                  className="w-full h-full object-cover"
-                />
-                <div className="absolute bottom-0 left-0 right-0 bg-foreground/70 px-1.5 py-1">
-                  <p className="text-[10px] text-white truncate">
+              /* ── 채워진 폴라로이드 카드 ── */
+              <div className="polaroid-card overflow-hidden">
+                <div className="aspect-square relative">
+                  <img
+                    src={slot.image_path}
+                    alt={`${month}월`}
+                    className="w-full h-full object-cover"
+                  />
+                  {/* 테이프 */}
+                  <img
+                    src={`/assets/tapes/tape-${tapeColor}.png`}
+                    alt=""
+                    className="absolute -top-1.5 left-1/2 w-10 h-3 object-contain pointer-events-none"
+                    style={{ transform: `translateX(-50%) rotate(${(month % 3) * 2 - 2}deg)` }}
+                  />
+                </div>
+                {/* 라벨 */}
+                <div className="px-1.5 py-1.5 text-center">
+                  <p className="text-handwritten text-[11px] truncate" style={{ color: "var(--ink)" }}>
                     {MONTH_LABELS[month - 1]} · {slot.friend_name ?? "나"}
                   </p>
                 </div>
-              </>
-            ) : isReserved ? (
-              <div className="flex flex-col items-center justify-center h-full gap-1">
-                <span className="text-lg">✏️</span>
-                <span className="text-[10px] text-muted">채우는 중</span>
-              </div>
-            ) : isHidden && isOwner ? (
-              <div className="flex flex-col items-center justify-center h-full gap-1">
-                <span className="text-xs text-muted">숨김</span>
-                <span className="text-[10px] text-muted">{MONTH_LABELS[month - 1]}</span>
               </div>
             ) : (
-              <div className="flex flex-col items-center justify-center h-full gap-1">
-                <span className="text-2xl text-muted/40">+</span>
-                <span className="text-[10px] text-muted">{MONTH_LABELS[month - 1]}</span>
+              /* ── 빈칸 ── */
+              <div className="slot-empty aspect-square flex flex-col items-center justify-center gap-0.5"
+                style={{
+                  opacity: isHidden && isOwner ? 0.4 : 1,
+                  borderColor: isReserved ? "var(--flannel-red)" : undefined,
+                }}
+              >
+                {isReserved ? (
+                  <>
+                    <span className="text-handwritten text-xs" style={{ color: "var(--flannel-red)" }}>채우는 중</span>
+                    <span className="text-handwritten text-[10px]" style={{ color: "var(--pencil-gray)" }}>{MONTH_LABELS[month - 1]}</span>
+                  </>
+                ) : isHidden && isOwner ? (
+                  <>
+                    <span className="text-handwritten text-xs" style={{ color: "var(--pencil-gray)" }}>숨김</span>
+                    <span className="text-handwritten text-[10px]" style={{ color: "var(--pencil-gray)" }}>{MONTH_LABELS[month - 1]}</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-handwritten text-lg" style={{ color: "var(--pencil-gray)", opacity: 0.5 }}>+</span>
+                    <span className="text-handwritten text-[10px]" style={{ color: "var(--pencil-gray)" }}>{MONTH_LABELS[month - 1]}</span>
+                  </>
+                )}
               </div>
             )}
           </button>

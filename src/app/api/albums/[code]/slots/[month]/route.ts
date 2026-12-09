@@ -1,27 +1,23 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logEvent } from "@/lib/events";
 
 type RouteParams = { params: Promise<{ code: string; month: string }> };
 
-async function getAlbumAndAuth(code: string) {
+async function getAlbumAndAuth(code: string, request: Request) {
   const admin = createAdminClient();
-  const supabase = await createClient();
+  const url = new URL(request.url);
+  const key = url.searchParams.get("key");
 
   const { data: album } = await admin
     .from("albums")
-    .select("id, owner_id")
+    .select("id, owner_key")
     .eq("code", code)
     .maybeSingle();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const isOwner = !!key && !!album && key === album.owner_key;
 
-  const isOwner = !!user && !!album && user.id === album.owner_id;
-
-  return { admin, album, user, isOwner };
+  return { admin, album, isOwner };
 }
 
 // ─── POST: confirm a filled slot ────────────────────────────
@@ -45,13 +41,13 @@ export async function POST(request: Request, { params }: RouteParams) {
     return NextResponse.json({ error: "이미지가 필요합니다." }, { status: 400 });
   }
 
-  const { admin, album, isOwner } = await getAlbumAndAuth(code);
+  const { admin, album, isOwner } = await getAlbumAndAuth(code, request);
 
   if (!album) {
     return NextResponse.json({ error: "앨범을 찾을 수 없습니다." }, { status: 404 });
   }
 
-  // Find the reserved slot
+  // Check if slot already exists
   const { data: existingSlot } = await admin
     .from("slots")
     .select("*")
@@ -59,35 +55,55 @@ export async function POST(request: Request, { params }: RouteParams) {
     .eq("month", month)
     .maybeSingle();
 
-  if (!existingSlot) {
-    return NextResponse.json({ error: "예약된 칸이 없습니다." }, { status: 404 });
-  }
-
-  if (existingSlot.status === "filled") {
+  if (existingSlot?.status === "filled") {
     return NextResponse.json({ error: "이미 채워진 칸이에요." }, { status: 409 });
   }
 
-  // Verify the reservation belongs to this requester
-  if (existingSlot.device_id && deviceId && existingSlot.device_id !== deviceId && !isOwner) {
+  // Verify the reservation belongs to this requester (if reserved)
+  if (existingSlot?.device_id && deviceId && existingSlot.device_id !== deviceId && !isOwner) {
     return NextResponse.json({ error: "예약이 일치하지 않습니다." }, { status: 403 });
   }
 
-  const { data: slot, error } = await admin
-    .from("slots")
-    .update({
-      friend_name: friendName?.trim() || null,
-      caption: caption?.trim() || null,
-      image_path: imagePath,
-      device_id: deviceId ?? existingSlot.device_id,
-      status: "filled",
-      reserved_until: null,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", existingSlot.id)
-    .select()
-    .single();
+  const slotData = {
+    friend_name: friendName?.trim() || null,
+    caption: caption?.trim() || null,
+    image_path: imagePath,
+    device_id: deviceId ?? existingSlot?.device_id ?? null,
+    status: "filled" as const,
+    reserved_until: null,
+    updated_at: new Date().toISOString(),
+  };
 
-  if (error) {
+  let slot;
+  let error;
+
+  if (existingSlot) {
+    // Update existing reserved/hidden slot
+    const result = await admin
+      .from("slots")
+      .update(slotData)
+      .eq("id", existingSlot.id)
+      .select()
+      .single();
+    slot = result.data;
+    error = result.error;
+  } else {
+    // Create new slot directly
+    const result = await admin
+      .from("slots")
+      .insert({
+        album_id: album.id,
+        month,
+        author_type: isOwner ? "owner" : "friend",
+        ...slotData,
+      })
+      .select()
+      .single();
+    slot = result.data;
+    error = result.error;
+  }
+
+  if (error || !slot) {
     console.error("slot confirm error:", error);
     return NextResponse.json({ error: "칸 채우기에 실패했습니다." }, { status: 500 });
   }
@@ -114,7 +130,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
     deviceId?: string;
   };
 
-  const { admin, album, isOwner } = await getAlbumAndAuth(code);
+  const { admin, album, isOwner } = await getAlbumAndAuth(code, request);
 
   if (!album) {
     return NextResponse.json({ error: "앨범을 찾을 수 없습니다." }, { status: 404 });
@@ -194,7 +210,7 @@ export async function DELETE(request: Request, { params }: RouteParams) {
     // no body
   }
 
-  const { admin, album, isOwner } = await getAlbumAndAuth(code);
+  const { admin, album, isOwner } = await getAlbumAndAuth(code, request);
 
   if (!album) {
     return NextResponse.json({ error: "앨범을 찾을 수 없습니다." }, { status: 404 });

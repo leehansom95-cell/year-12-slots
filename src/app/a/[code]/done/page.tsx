@@ -1,31 +1,48 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import { Suspense } from "react";
 import Link from "next/link";
 
-export default function DonePage() {
+function DoneContent() {
   const { code } = useParams<{ code: string }>();
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-dvh px-6 paper-bg text-center">
-      <div className="text-5xl mb-4">🎉</div>
-      <h1 className="text-2xl font-bold mb-2">채워줬어요!</h1>
-      <p className="text-sm text-muted mb-8">앨범에 예쁜 한 칸이 추가됐어요</p>
+    <div className="flex flex-col items-center justify-center min-h-dvh plaid-bg px-6">
+      {/* 장식 */}
+      <img src="/assets/stickers/sticker-star.png" alt="" className="absolute top-6 left-6 w-10 opacity-50 pointer-events-none" style={{ transform: "rotate(-10deg)" }} />
+      <img src="/assets/stickers/sticker-snowflake.png" alt="" className="absolute top-8 right-8 w-9 opacity-50 pointer-events-none" />
 
-      <div className="flex flex-col gap-3 w-full max-w-[280px]">
-        <Link
-          href={`/a/${code}`}
-          className="py-3 rounded-lg border-2 border-border text-sm font-medium text-center hover:bg-foreground/5 transition-colors"
-        >
-          앨범 다시 보기
-        </Link>
-        <Link
-          href="/"
-          className="py-3 rounded-lg bg-accent text-white text-sm font-medium text-center hover:brightness-95 transition-all"
-        >
-          나도 내 앨범 만들기
-        </Link>
+      <div className="paper-surface stitched-border w-full max-w-[320px] px-6 py-8 text-center" style={{ borderRadius: "4px" }}>
+        <img src="/assets/stickers/sticker-gift.png" alt="" className="w-16 mx-auto mb-4" />
+        <h1 className="title-handwritten text-2xl mb-2">채워줬어요!</h1>
+        <p className="text-handwritten text-sm mb-8" style={{ color: "var(--pencil-gray)" }}>
+          앨범에 예쁜 한 칸이 추가됐어요
+        </p>
+
+        <div className="flex flex-col gap-3">
+          <Link href={`/a/${code}`} className="btn-crayon btn-green block text-center">
+            앨범 다시 보기
+          </Link>
+          <Link href="/" className="btn-crayon btn-red block text-center">
+            나도 내 앨범 만들기
+          </Link>
+        </div>
       </div>
     </div>
+  );
+}
+
+export default function DonePage() {
+  return (
+    <Suspense fallback={
+      <div className="flex items-center justify-center min-h-dvh plaid-bg">
+        <div className="paper-surface px-8 py-6 text-center" style={{ borderRadius: "4px" }}>
+          <p className="text-handwritten text-sm" style={{ color: "var(--pencil-gray)" }}>로딩 중...</p>
+        </div>
+      </div>
+    }>
+      <DoneContent />
+    </Suspense>
   );
 }

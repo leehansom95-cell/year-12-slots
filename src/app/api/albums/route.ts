@@ -1,23 +1,9 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logEvent } from "@/lib/events";
 
-function generateCode(): string {
-  return crypto.randomBytes(4).toString("hex"); // 8 hex chars
-}
-
 export async function POST(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
-  }
-
   const body = await request.json();
   const ownerName = (body.ownerName as string)?.trim();
 
@@ -30,27 +16,16 @@ export async function POST(request: Request) {
 
   const admin = createAdminClient();
 
-  // Check if user already has an album for this year
-  const { data: existing } = await admin
-    .from("albums")
-    .select("id, code")
-    .eq("owner_id", user.id)
-    .eq("year", 2026)
-    .maybeSingle();
-
-  if (existing) {
-    return NextResponse.json({ album: existing });
-  }
-
-  const code = generateCode();
+  const code = crypto.randomBytes(4).toString("hex");
+  const ownerKey = crypto.randomBytes(16).toString("hex");
 
   const { data: album, error } = await admin
     .from("albums")
     .insert({
-      owner_id: user.id,
       owner_name: ownerName,
       code,
-      year: 2026,
+      owner_key: ownerKey,
+      year: new Date().getFullYear(),
     })
     .select()
     .single();
@@ -68,5 +43,13 @@ export async function POST(request: Request) {
     props: { code, ownerName },
   });
 
-  return NextResponse.json({ album });
+  return NextResponse.json({
+    album: {
+      id: album.id,
+      code: album.code,
+      owner_name: album.owner_name,
+      year: album.year,
+    },
+    ownerKey,
+  });
 }

@@ -3,12 +3,23 @@ import { GoogleGenAI } from "@google/genai";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logEvent } from "@/lib/events";
 
-const STYLE_PROMPT = `Transform this photo into a child's hand-drawn illustration style.
-Use warm crayon and colored pencil textures with simple, soft lines.
-Keep the composition and main subjects from the original photo,
-but render everything as if drawn by a child — slightly imperfect,
-warm and cozy, with gentle pastel and warm tones.
-No text. No watermarks. Output a single illustration image.`;
+const STYLE_PROMPT = `Redraw this photo as a 4-year-old toddler's crayon scribble. This is NOT an illustration — it should look like a REAL child actually drew this.
+
+CRITICAL RULES — do NOT break these:
+- People must be HUGE and fill most of the frame. Head is 1/3 of the whole body. Body is a big oval or rectangle shape.
+- Faces: big wobbly circle, two big dot eyes, a U-shaped smile. NO nose, NO eyebrows, NO eyelashes, NO detailed features.
+- Arms are single thick lines sticking out sideways. Legs are two lines going down. Hands are just circles or nothing.
+- Hair is messy scribble lines on top of the head circle.
+- ALL coloring must use VERY THICK, HEAVY crayon strokes. You should see the crayon texture clearly — waxy, rough, overlapping scribbles. NOT smooth, NOT blended.
+- Colors go OUTSIDE the lines. Nothing is neat.
+- The ENTIRE background must be filled with heavy crayon scribbles matching the dominant color from the original photo. Green room = green crayon background. NO white space.
+- Objects (guitar, table, etc) should be drawn crudely — simple shapes only. A guitar is just a big blob with lines.
+- MAXIMUM 3-4 colors total. Keep it simple like a child would.
+- The drawing should look like it took a child 2 minutes to make. If it looks like it took more than 5 minutes, it's TOO detailed.
+
+FORBIDDEN: realistic proportions, thin lines, smooth coloring, detailed features, shading, gradients, artistic skill.
+
+No text. No watermarks. Output a single square image.`;
 
 const COST_PER_IMAGE = parseInt(process.env.COST_PER_IMAGE_KRW ?? "50", 10);
 const DAILY_BUDGET = parseInt(process.env.DAILY_BUDGET_KRW ?? "5000", 10);
@@ -30,7 +41,7 @@ export async function POST(request: Request) {
   // Resolve album
   const { data: album } = await admin
     .from("albums")
-    .select("id, owner_id")
+    .select("id")
     .eq("code", albumCode)
     .maybeSingle();
 
@@ -73,7 +84,6 @@ export async function POST(request: Request) {
     .insert({
       album_id: album.id,
       month: parseInt(month, 10),
-      owner_id: album.owner_id,
       device_id: deviceId,
       status: "pending",
     })
@@ -163,9 +173,14 @@ export async function POST(request: Request) {
       .update({ status: "failed", error: message })
       .eq("id", generation.id);
 
+    const isQuota = message.includes("429") || message.includes("quota") || message.includes("RESOURCE_EXHAUSTED");
+    const userMessage = isQuota
+      ? "API 사용량이 초과됐어요. 잠시 후 다시 시도해주세요."
+      : "그림 생성에 실패했습니다. 다시 시도해주세요.";
+
     return NextResponse.json(
-      { error: "그림 생성에 실패했습니다. 다시 시도해주세요." },
-      { status: 500 }
+      { error: userMessage },
+      { status: isQuota ? 429 : 500 }
     );
   }
 }

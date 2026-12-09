@@ -3,7 +3,7 @@ export type SlotStatus = "reserved" | "filled" | "hidden";
 
 export interface Album {
   id: string;
-  owner_id: string;
+  owner_id?: string | null;
   owner_name: string;
   code: string;
   year: number;

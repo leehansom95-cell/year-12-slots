@@ -1,11 +1,16 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback, Suspense } from "react";
 import AlbumGrid from "@/components/AlbumGrid";
+import { getOwnerKey } from "@/lib/owner-key";
 import type { Album, Slot } from "@/types";
 
-export default function AlbumPage() {
+type ViewPhase = "cover" | "flipping" | "open";
+
+const TAPE_VARIANTS = ["red", "green", "cream", "brown", "yellow"];
+
+function AlbumContent() {
   const { code } = useParams<{ code: string }>();
   const router = useRouter();
   const [album, setAlbum] = useState<Album | null>(null);
@@ -13,29 +18,42 @@ export default function AlbumPage() {
   const [loading, setLoading] = useState(true);
   const [isOwner, setIsOwner] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [phase, setPhase] = useState<ViewPhase>("cover");
+
+  const fetchAlbum = useCallback(async () => {
+    const ownerKey = getOwnerKey(code);
+    const url = ownerKey
+      ? `/api/albums/${code}?key=${ownerKey}`
+      : `/api/albums/${code}`;
+    const res = await fetch(url);
+    if (!res.ok) {
+      setLoading(false);
+      return;
+    }
+    const data = await res.json();
+    setAlbum(data.album);
+    setSlots(data.slots);
+    setIsOwner(data.isOwner);
+    setLoading(false);
+
+    // 같은 기기 두 번째 방문이면 바로 펼침
+    const visitedKey = `y12_visited_${code}`;
+    if (typeof window !== "undefined") {
+      if (sessionStorage.getItem(visitedKey)) {
+        setPhase("open");
+      } else {
+        sessionStorage.setItem(visitedKey, "1");
+      }
+    }
+  }, [code]);
 
   useEffect(() => {
-    async function fetchAlbum() {
-      const res = await fetch(`/api/albums/${code}`);
-      if (!res.ok) {
-        setLoading(false);
-        return;
-      }
-      const data = await res.json();
-      setAlbum(data.album);
-      setSlots(data.slots);
-      setIsOwner(data.isOwner);
-      setLoading(false);
-    }
     fetchAlbum();
-  }, [code]);
+  }, [fetchAlbum]);
 
   function handleSlotClick(month: number) {
     const slot = slots.find((s) => s.month === month);
-    if (slot?.status === "filled") {
-      // TODO: 칸 상세 바텀시트
-      return;
-    }
+    if (slot?.status === "filled") return;
     router.push(`/a/${code}/fill?m=${month}`);
   }
 
@@ -45,55 +63,112 @@ export default function AlbumPage() {
     setTimeout(() => setCopied(false), 2000);
   }
 
+  function handleCoverTap() {
+    setPhase("flipping");
+    setTimeout(() => setPhase("open"), 750);
+  }
+
+  // Skip animation on tap during flipping
+  function handleSkip() {
+    if (phase === "flipping") setPhase("open");
+  }
+
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-dvh">
-        <div className="text-muted text-sm">앨범을 불러오는 중...</div>
+      <div className="flex items-center justify-center min-h-dvh plaid-bg">
+        <div className="paper-surface px-8 py-6 text-center" style={{ borderRadius: "4px" }}>
+          <div className="text-2xl mb-2">
+            <img src="/assets/stickers/sticker-star.png" alt="" className="w-8 h-8 mx-auto float-anim" />
+          </div>
+          <p className="text-handwritten text-sm" style={{ color: "var(--pencil-gray)" }}>앨범을 불러오는 중...</p>
+        </div>
       </div>
     );
   }
 
   if (!album) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-dvh gap-4 px-6">
-        <p className="text-lg font-medium">앨범을 찾을 수 없어요</p>
-        <a
-          href="/"
-          className="text-sm text-accent underline underline-offset-2"
-        >
-          내 앨범 만들기
-        </a>
+      <div className="flex flex-col items-center justify-center min-h-dvh plaid-bg gap-4 px-6">
+        <div className="paper-surface stitched-border px-8 py-6 text-center" style={{ borderRadius: "4px" }}>
+          <p className="text-handwritten text-lg font-bold mb-3">앨범을 찾을 수 없어요</p>
+          <a href="/" className="btn-crayon btn-red inline-block px-6">
+            내 앨범 만들기
+          </a>
+        </div>
       </div>
     );
   }
 
   const filledCount = slots.filter((s) => s.status === "filled").length;
 
+  /* ═══ 닫힌 표지 ═══ */
+  if (phase === "cover" || phase === "flipping") {
+    return (
+      <div className="min-h-dvh plaid-bg flex flex-col items-center justify-center px-6" onClick={handleSkip}>
+        {/* 장식 */}
+        <img src="/assets/stickers/sticker-snowflake.png" alt="" className="absolute top-6 right-6 w-10 opacity-50 pointer-events-none" />
+        <img src="/assets/stickers/sticker-heart.png" alt="" className="absolute bottom-20 left-6 w-8 opacity-50 pointer-events-none" />
+
+        <button
+          onClick={phase === "cover" ? handleCoverTap : undefined}
+          className={`focus:outline-none ${phase === "cover" ? "breathe" : ""}`}
+        >
+          <div className={`album-cover ${phase === "flipping" ? "cover-flipping" : ""}`}>
+            <div className="album-cover-texture" />
+            <div className="album-cover-label">
+              <p className="title-handwritten text-lg leading-tight">
+                {album.owner_name}의<br />{album.year}
+              </p>
+            </div>
+          </div>
+        </button>
+        {phase === "cover" && (
+          <p className="text-center mt-5 text-handwritten text-sm" style={{ color: "var(--paper)" }}>
+            눌러서 앨범 열기
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  /* ═══ 펼쳐진 내지 ═══ */
   return (
-    <div className="min-h-dvh paper-bg pb-24">
+    <div className="min-h-dvh plaid-bg pb-24">
+      {/* 장식 */}
+      <img src="/assets/stickers/sticker-star.png" alt="" className="fixed top-4 right-4 w-8 opacity-40 pointer-events-none z-10" />
+      <img src="/assets/stickers/sticker-snowflake.png" alt="" className="fixed bottom-28 left-3 w-9 opacity-40 pointer-events-none z-10" />
+
       {/* 헤더 */}
-      <div className="px-6 pt-8 pb-2">
-        <h1 className="text-xl font-bold">{album.owner_name}의 {album.year}</h1>
-        <p className="text-xs text-muted mt-1">{filledCount}/12칸 채워짐</p>
+      <div className="mx-4 mt-4 mb-2 paper-surface px-5 py-4" style={{ borderRadius: "4px" }}>
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="title-handwritten text-xl leading-tight">
+              {album.owner_name}의 {album.year}
+            </p>
+            <div className="mt-1">
+              <span className="speech-bubble">{filledCount}/12</span>
+            </div>
+          </div>
+          <img src="/assets/stickers/sticker-gift.png" alt="" className="w-10 opacity-70" style={{ transform: "rotate(8deg)" }} />
+        </div>
       </div>
 
-      {/* 그리드 */}
-      <AlbumGrid slots={slots} isOwner={isOwner} onSlotClick={handleSlotClick} />
+      {/* 내지 — 12칸 그리드 */}
+      <div className="mx-4 paper-surface stitched-border p-4" style={{ borderRadius: "4px" }}>
+        <AlbumGrid slots={slots} isOwner={isOwner} onSlotClick={handleSlotClick} />
+      </div>
 
       {/* 하단 액션 */}
-      <div className="fixed bottom-0 left-0 right-0 bg-background/90 backdrop-blur border-t border-border">
-        <div className="app-container flex gap-3 p-4">
+      <div className="fixed bottom-0 left-0 right-0 z-20" style={{ background: "rgba(42,34,30,0.95)" }}>
+        <div className="max-w-[430px] mx-auto flex gap-3 p-4">
           {isOwner ? (
             <>
-              <button
-                onClick={handleCopyLink}
-                className="flex-1 py-3 rounded-lg border-2 border-foreground text-sm font-medium hover:bg-foreground/5 transition-colors"
-              >
+              <button onClick={handleCopyLink} className="btn-crayon btn-green flex-1 text-base">
                 {copied ? "복사됨!" : "친구에게 부탁하기"}
               </button>
               <button
-                onClick={() => {/* TODO: 결과물 저장 */}}
-                className="flex-1 py-3 rounded-lg bg-accent text-white text-sm font-medium hover:brightness-95 transition-all"
+                onClick={() => router.push(`/a/${code}/result`)}
+                className="btn-crayon btn-red flex-1 text-base"
               >
                 결과물 저장
               </button>
@@ -105,7 +180,7 @@ export default function AlbumPage() {
                   .find((m) => !slots.some((s) => s.month === m && s.status !== "hidden"));
                 if (emptyMonth) router.push(`/a/${code}/fill?m=${emptyMonth}`);
               }}
-              className="flex-1 py-3 rounded-lg bg-accent text-white text-sm font-medium hover:brightness-95 transition-all"
+              className="btn-crayon btn-red flex-1 text-base"
             >
               칸 채워주기
             </button>
@@ -113,5 +188,20 @@ export default function AlbumPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function AlbumPage() {
+  return (
+    <Suspense fallback={
+      <div className="flex items-center justify-center min-h-dvh plaid-bg">
+        <div className="paper-surface px-8 py-6 text-center" style={{ borderRadius: "4px" }}>
+          <img src="/assets/stickers/sticker-star.png" alt="" className="w-8 h-8 mx-auto float-anim" />
+          <p className="text-handwritten text-sm" style={{ color: "var(--pencil-gray)" }}>앨범을 불러오는 중...</p>
+        </div>
+      </div>
+    }>
+      <AlbumContent />
+    </Suspense>
   );
 }
