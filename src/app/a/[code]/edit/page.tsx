@@ -77,7 +77,7 @@ function EditContent() {
     return (
       <div className="flex items-center justify-center min-h-dvh plaid-bg">
         <div className="paper-surface px-8 py-6 text-center" style={{ borderRadius: "4px" }}>
-          <img src="/assets/stickers/sticker-star.png" alt="" className="w-8 h-8 mx-auto float-anim" />
+          <img src="/assets/stickers/star-1.png" alt="" className="w-24 h-24 mx-auto float-anim" />
           <p className="text-handwritten text-sm" style={{ color: "var(--pencil-gray)" }}>불러오는 중...</p>
         </div>
       </div>
@@ -104,26 +104,27 @@ function EditContent() {
   return (
     <div className="min-h-dvh plaid-bg pb-6">
       {/* 장식 */}
-      <img src="/assets/stickers/sticker-star.png" alt="" className="fixed top-4 right-4 w-8 opacity-40 pointer-events-none z-10" />
+      <img src="/assets/stickers/star-1.png" alt="" className="fixed top-3 right-2 w-36 opacity-85 pointer-events-none z-10" style={{ transform: "rotate(10deg)" }} />
+      <img src="/assets/stickers/star-3.png" alt="" className="fixed bottom-24 left-2 w-28 opacity-80 pointer-events-none z-10" style={{ transform: "rotate(-15deg)" }} />
+      <img src="/assets/stickers/tape-1.png" alt="" className="fixed top-1/4 left-1 w-24 opacity-70 pointer-events-none z-10" style={{ transform: "rotate(5deg)" }} />
+      <img src="/assets/stickers/circle.png" alt="" className="fixed top-1/3 right-3 w-20 opacity-75 pointer-events-none z-10" style={{ transform: "rotate(-8deg)" }} />
+      <img src="/assets/stickers/star-2.png" alt="" className="fixed bottom-1/3 right-5 w-32 opacity-80 pointer-events-none z-10" style={{ transform: "rotate(18deg)" }} />
 
-      {/* 헤더 */}
-      <div className="mx-4 mt-4 mb-3 paper-surface px-5 py-4" style={{ borderRadius: "4px" }}>
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="title-handwritten text-xl leading-tight">
-              {album.owner_name}의 {album.year}
-            </p>
-            <p className="text-handwritten text-sm mt-1" style={{ color: "var(--flannel-red)" }}>
-              관리 모드
-            </p>
-          </div>
-          <div className="text-right">
+      <div className="content-container">
+        {/* 헤더 */}
+        <div className="mx-4 mt-4 mb-3 px-5 py-4 text-center">
+          <p className="title-handwritten text-xl leading-tight">
+            {album.owner_name}의 {album.year}
+          </p>
+          <p className="text-handwritten text-sm mt-1" style={{ color: "var(--flannel-red)" }}>
+            관리 모드
+          </p>
+          <div className="mt-1">
             <span className="speech-bubble">{filledSlots.length}/12</span>
           </div>
         </div>
-      </div>
 
-      {/* 앨범 그리드 (보기 전용) */}
+        {/* 앨범 그리드 (보기 전용) */}
       <div className="mx-4 mb-3 paper-surface stitched-border p-4" style={{ borderRadius: "4px" }}>
         <AlbumGrid
           slots={slots}
@@ -163,10 +164,10 @@ function EditContent() {
                 {/* 정보 */}
                 <div className="flex-1 min-w-0">
                   <p className="text-handwritten text-sm font-bold truncate" style={{ color: "var(--ink)" }}>
-                    {MONTH_LABELS[slot.month - 1]} · {slot.friend_name ?? "나"}
+                    {slot.title ? `${MONTH_LABELS[slot.month - 1]} · ${slot.title}` : MONTH_LABELS[slot.month - 1]}
                   </p>
                   <p className="text-handwritten text-xs truncate" style={{ color: "var(--pencil-gray)" }}>
-                    {slot.status === "hidden" ? "숨김됨" : slot.caption ?? ""}
+                    {slot.status === "hidden" ? "숨김됨" : ""}
                   </p>
                 </div>
 
@@ -224,6 +225,7 @@ function EditContent() {
         >
           앨범 보기
         </button>
+      </div>
       </div>
     </div>
   );

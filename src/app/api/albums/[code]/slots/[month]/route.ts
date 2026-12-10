@@ -30,9 +30,8 @@ export async function POST(request: Request, { params }: RouteParams) {
   }
 
   const body = await request.json();
-  const { friendName, caption, imagePath, deviceId } = body as {
-    friendName?: string;
-    caption?: string;
+  const { title, imagePath, deviceId } = body as {
+    title?: string;
     imagePath?: string;
     deviceId?: string;
   };
@@ -65,8 +64,7 @@ export async function POST(request: Request, { params }: RouteParams) {
   }
 
   const slotData = {
-    friend_name: friendName?.trim() || null,
-    caption: caption?.trim() || null,
+    title: title?.trim() || null,
     image_path: imagePath,
     device_id: deviceId ?? existingSlot?.device_id ?? null,
     status: "filled" as const,
@@ -123,9 +121,9 @@ export async function PATCH(request: Request, { params }: RouteParams) {
   const month = parseInt(monthStr, 10);
 
   const body = await request.json();
-  const { action, caption, imagePath, deviceId } = body as {
+  const { action, title, imagePath, deviceId } = body as {
     action?: "hide" | "unhide";
-    caption?: string;
+    title?: string;
     imagePath?: string;
     deviceId?: string;
   };
@@ -180,7 +178,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
   const updates: Record<string, unknown> = {
     updated_at: new Date().toISOString(),
   };
-  if (caption !== undefined) updates.caption = caption.trim();
+  if (title !== undefined) updates.title = title.trim();
   if (imagePath !== undefined) updates.image_path = imagePath;
 
   const { data: updated, error } = await admin

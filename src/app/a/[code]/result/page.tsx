@@ -137,7 +137,8 @@ function ResultContent() {
         ctx.fillStyle = "#2A221E";
         ctx.font = "22px Gaegu, cursive, sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText(`${MONTH_LABELS[m - 1]} · ${slot.friend_name ?? "나"}`, 0, cellH / 2 - 10);
+        const label = slot.title ? `${MONTH_LABELS[m - 1]} · ${slot.title}` : MONTH_LABELS[m - 1];
+        ctx.fillText(label, 0, cellH / 2 - 10);
       } else {
         // 빈칸
         ctx.setLineDash([6, 4]);
@@ -202,35 +203,37 @@ function ResultContent() {
   }
 
   return (
-    <div className="min-h-dvh plaid-bg px-4 py-6">
-      <div className="paper-surface stitched-border p-4 text-center" style={{ borderRadius: "4px" }}>
-        <p className="title-handwritten text-xl mb-4">결과물 저장</p>
+    <div className="min-h-dvh plaid-bg">
+      <div className="content-container px-4 py-6">
+        <div className="paper-surface stitched-border p-4 text-center" style={{ borderRadius: "4px" }}>
+          <p className="title-handwritten text-xl mb-4">결과물 저장</p>
 
-        {generating ? (
-          <div className="py-20">
-            <img src="/assets/stickers/sticker-star.png" alt="" className="w-12 mx-auto mb-3 float-anim" />
-            <p className="text-handwritten text-sm" style={{ color: "var(--pencil-gray)" }}>이미지 만드는 중...</p>
-          </div>
-        ) : imageUrl ? (
-          <>
-            <img src={imageUrl} alt="결과물" className="w-full max-w-[300px] mx-auto rounded shadow-lg mb-4" />
-            <div className="flex gap-3">
-              <button onClick={handleShare} className="btn-crayon btn-green flex-1">공유하기</button>
-              <button onClick={handleDownload} className="btn-crayon btn-red flex-1">저장하기</button>
+          {generating ? (
+            <div className="py-20">
+              <img src="/assets/stickers/star-1.png" alt="" className="w-28 mx-auto mb-3 float-anim" />
+              <p className="text-handwritten text-sm" style={{ color: "var(--pencil-gray)" }}>이미지 만드는 중...</p>
             </div>
-          </>
-        ) : (
-          <p className="text-handwritten text-sm py-10" style={{ color: "var(--pencil-gray)" }}>채워진 칸이 없어요</p>
-        )}
-      </div>
+          ) : imageUrl ? (
+            <>
+              <img src={imageUrl} alt="결과물" className="w-full max-w-[300px] mx-auto rounded shadow-lg mb-4" />
+              <div className="flex gap-3">
+                <button onClick={handleShare} className="btn-crayon btn-green flex-1">공유하기</button>
+                <button onClick={handleDownload} className="btn-crayon btn-red flex-1">저장하기</button>
+              </div>
+            </>
+          ) : (
+            <p className="text-handwritten text-sm py-10" style={{ color: "var(--pencil-gray)" }}>채워진 칸이 없어요</p>
+          )}
+        </div>
 
-      {/* 숨겨진 캔버스 */}
-      <canvas ref={canvasRef} className="hidden" />
+        {/* 숨겨진 캔버스 */}
+        <canvas ref={canvasRef} className="hidden" />
 
-      <div className="mt-4 text-center">
-        <a href={`/a/${code}`} className="text-handwritten text-sm underline" style={{ color: "var(--paper)" }}>
-          앨범으로 돌아가기
-        </a>
+        <div className="mt-4 text-center">
+          <a href={`/a/${code}`} className="text-handwritten text-sm underline" style={{ color: "var(--paper)" }}>
+            앨범으로 돌아가기
+          </a>
+        </div>
       </div>
     </div>
   );

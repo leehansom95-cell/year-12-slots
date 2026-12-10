@@ -15,8 +15,8 @@ export interface Slot {
   album_id: string;
   month: number;
   author_type: AuthorType;
-  friend_name: string | null;
-  caption: string;
+  title: string | null;
+  tag: string | null;
   image_path: string | null;
   status: SlotStatus;
   device_id: string | null;
@@ -37,16 +37,19 @@ export interface Generation {
   created_at: string;
 }
 
-export const CAPTION_TEMPLATES = [
-  "즐거웠던 날",
-  "웃겼던 날",
-  "맛있었던 날",
-  "떠났던 날",
-  "고마웠던 날",
-  "처음 만난 날",
+export const TITLE_PLACEHOLDERS = [
+  "우리 락페 간 날",
+  "술 퍼마심;;",
+  "처음으로 같이 여행",
 ] as const;
 
 export const MAX_NAME_LENGTH = 8;
-export const MAX_CAPTION_LENGTH = 12;
+export const MAX_TITLE_LENGTH = 16;
 export const RESERVATION_MINUTES = 10;
 export const MAX_RETRIES = 1;
+
+export const TAG_CATEGORIES = [
+  "술자리", "음식", "여행", "운동", "공연·문화",
+  "반려동물", "집콕", "일·공부", "기념일", "기타",
+] as const;
+export type TagCategory = (typeof TAG_CATEGORIES)[number];

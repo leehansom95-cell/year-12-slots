@@ -5,21 +5,8 @@ import { useRouter } from "next/navigation";
 import { saveOwnerKey } from "@/lib/owner-key";
 import { MAX_NAME_LENGTH } from "@/types";
 
-type Phase = "cover" | "input" | "dropping" | "writing" | "links";
+type Phase = "cover" | "opening" | "input" | "dropping" | "writing" | "links";
 
-const SAMPLE_IMAGES = [
-  "/assets/samples/sample-spring.png",
-  "/assets/samples/sample-summer.png",
-  "/assets/samples/sample-autumn.png",
-  "/assets/samples/sample-party.png",
-  "/assets/samples/sample-music.png",
-  "/assets/samples/sample-autumn.png",
-  "/assets/samples/sample-family.png",
-];
-
-/* 슬롯마다 고정 기울기 */
-const SLOT_ROTATIONS = [-1.5, 1, -0.5, 2, -1, 1.5, -2, 0.5, 1, -1.5, 2, -0.5];
-const TAPE_VARIANTS = ["red", "green", "cream", "brown", "yellow"];
 
 export default function LandingPage() {
   const router = useRouter();
@@ -33,7 +20,8 @@ export default function LandingPage() {
   const coverRef = useRef<HTMLDivElement>(null);
 
   function handleCoverTap() {
-    setPhase("input");
+    setPhase("opening");
+    setTimeout(() => setPhase("input"), 800);
   }
 
   async function handleCreate() {
@@ -81,99 +69,78 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-dvh plaid-bg flex flex-col items-center justify-center px-6 py-10 relative overflow-hidden">
-      {/* 장식 스티커 — 가장자리에만 */}
-      <img src="/assets/stickers/sticker-snowflake.png" alt="" className="absolute top-6 left-4 w-10 opacity-60 pointer-events-none" style={{ transform: "rotate(-15deg)" }} />
-      <img src="/assets/stickers/sticker-star.png" alt="" className="absolute top-8 right-6 w-8 opacity-50 pointer-events-none" style={{ transform: "rotate(12deg)" }} />
-      <img src="/assets/stickers/sticker-gift.png" alt="" className="absolute bottom-16 left-6 w-9 opacity-50 pointer-events-none" style={{ transform: "rotate(-8deg)" }} />
-      <img src="/assets/stickers/sticker-mitten.png" alt="" className="absolute bottom-24 right-4 w-9 opacity-50 pointer-events-none" style={{ transform: "rotate(20deg)" }} />
+      {/* 장식 — 가장자리에 흩뿌림 */}
+      <img src="/assets/stickers/star-1.png" alt="" className="absolute top-6 left-3 w-36 opacity-90 pointer-events-none" style={{ transform: "rotate(-12deg)" }} />
+      <img src="/assets/stickers/star-2.png" alt="" className="absolute top-12 right-6 w-20 opacity-85 pointer-events-none" style={{ transform: "rotate(18deg)" }} />
+      <img src="/assets/stickers/circle.png" alt="" className="absolute top-1/4 left-1 w-32 opacity-70 pointer-events-none" style={{ transform: "rotate(5deg)" }} />
+      <img src="/assets/stickers/gift.png" alt="" className="absolute bottom-20 left-3 w-20 opacity-85 pointer-events-none" style={{ transform: "rotate(-6deg)" }} />
+      <img src="/assets/stickers/star-3.png" alt="" className="absolute bottom-24 right-3 w-36 opacity-80 pointer-events-none" style={{ transform: "rotate(15deg)" }} />
+      <img src="/assets/stickers/tape-1.png" alt="" className="absolute top-1/3 right-0 w-28 opacity-75 pointer-events-none" style={{ transform: "rotate(-3deg)" }} />
+      <img src="/assets/stickers/tape-2.png" alt="" className="absolute bottom-1/3 left-1 w-24 opacity-70 pointer-events-none" style={{ transform: "rotate(7deg)" }} />
+      <img src="/assets/stickers/tape-3.png" alt="" className="absolute top-2/3 right-2 w-32 opacity-65 pointer-events-none" style={{ transform: "rotate(-5deg)" }} />
+      <img src="/assets/stickers/star-1.png" alt="" className="absolute bottom-40 right-6 w-20 opacity-75 pointer-events-none" style={{ transform: "rotate(25deg)" }} />
+      <img src="/assets/stickers/circle.png" alt="" className="absolute top-16 right-2 w-20 opacity-60 pointer-events-none" style={{ transform: "rotate(-10deg)" }} />
 
-      {/* ═══ Phase: 닫힌 앨범 표지 ═══ */}
-      {phase === "cover" && (
-        <button onClick={handleCoverTap} className="focus:outline-none breathe" aria-label="앨범 열기">
-          <div className="album-cover" ref={coverRef}>
-            <div className="album-cover-texture" />
-            <div className="album-cover-label">
-              <p className="title-handwritten text-2xl leading-tight">
-                올해의<br />12칸
-              </p>
-            </div>
-          </div>
-          <p className="text-center mt-5 text-sm" style={{ color: "var(--paper)", fontFamily: "var(--font-body)" }}>
-            눌러서 시작하기
-          </p>
-        </button>
-      )}
-
-      {/* ═══ Phase: 이름 입력 ═══ */}
-      {phase === "input" && (
-        <div className="paper-surface stitched-border w-full max-w-[340px] px-7 py-8 text-center" style={{ borderRadius: "4px" }}>
-          <p className="title-handwritten text-3xl mb-2">올해의 12칸</p>
-          <p className="text-handwritten text-base mb-6" style={{ color: "var(--pencil-gray)" }}>
-            앨범에 표시할 이름을 알려주세요
-          </p>
-
-          {/* 예시 그리드 — 채워진 칸 맛보기 */}
-          <div className="grid grid-cols-4 gap-1 mb-6">
-            {Array.from({ length: 8 }, (_, i) => (
-              <div
-                key={i}
-                className="aspect-square rounded-sm overflow-hidden relative"
-                style={{
-                  transform: `rotate(${SLOT_ROTATIONS[i]}deg)`,
-                  border: i < 7 ? "1.5px solid var(--ink)" : "1.5px dashed var(--pencil-gray)",
-                  background: i < 7 ? "#fff" : "var(--cream)",
-                }}
-              >
-                {i < 7 ? (
-                  <>
-                    <img
-                      src={SAMPLE_IMAGES[i]}
-                      alt=""
-                      className="w-full h-full object-cover"
-                    />
-                    {/* 테이프 */}
-                    <img
-                      src={`/assets/tapes/tape-${TAPE_VARIANTS[i % 5]}.png`}
-                      alt=""
-                      className="absolute -top-1 left-1/2 -translate-x-1/2 w-8 h-3 object-contain pointer-events-none"
-                      style={{ transform: `translateX(-50%) rotate(${(i % 3) * 3 - 3}deg)` }}
-                    />
-                  </>
-                ) : (
-                  <div className="flex items-center justify-center h-full">
-                    <span className="text-handwritten text-xs" style={{ color: "var(--pencil-gray)" }}>+</span>
-                  </div>
-                )}
+      {/* ═══ Phase: 표지 → 펼침 → 입력 (같은 wrapper) ═══ */}
+      {(phase === "cover" || phase === "opening" || phase === "input") && (
+        <div className="book-wrapper" onClick={phase === "cover" ? handleCoverTap : undefined} role={phase === "cover" ? "button" : undefined} tabIndex={phase === "cover" ? 0 : undefined} aria-label={phase === "cover" ? "앨범 열기" : undefined}>
+          {/* 표지 — input이 되면 숨김 */}
+          {phase !== "input" && (
+            <div className={`album-cover mx-auto ${phase === "opening" ? "cover-opening" : ""}`} ref={coverRef}>
+              <div className="album-cover-texture" />
+              <div className="album-cover-label">
+                <img src="/brand/logo.webp" alt="올해의 12칸" className="w-36 mx-auto" />
               </div>
-            ))}
-          </div>
-
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value.slice(0, MAX_NAME_LENGTH))}
-            placeholder="이름 (최대 8자)"
-            className="input-handwritten text-center mb-1"
-            autoFocus
-          />
-          <p className="text-xs mb-4" style={{ color: "var(--pencil-gray)" }}>
-            {name.length}/{MAX_NAME_LENGTH}
-          </p>
-
-          {error && (
-            <p className="text-sm mb-3" style={{ color: "var(--flannel-red)" }}>{error}</p>
+            </div>
           )}
 
-          <button
-            onClick={handleCreate}
-            disabled={loading || !name.trim()}
-            className="btn-crayon btn-red w-full"
-          >
-            {loading ? "만드는 중..." : "내 앨범 만들기"}
-          </button>
+          {/* 내지 — opening 때 뒤에서 등장, input 때 그대로 유지 */}
+          {(phase === "opening" || phase === "input") && (
+            <div className={phase === "opening" ? "absolute inset-0 page-revealing" : ""}>
+              <div className="paper-surface stitched-border w-full px-7 text-center flex flex-col items-center justify-center" style={{ borderRadius: "6px", aspectRatio: "3/4" }}>
+                <img src="/brand/logo-small.webp" alt="올해의 12칸" className="w-32 mx-auto mb-3" />
+                <p className="text-handwritten text-base mb-8" style={{ color: "var(--pencil-gray)" }}>
+                  앨범에 표시할 이름을 알려주세요
+                </p>
 
-          <p className="text-xs mt-4 leading-relaxed" style={{ color: "var(--pencil-gray)" }}>
-            사진을 올리면 아이 손그림처럼 바뀌어요
+                {phase === "input" && (
+                  <>
+                    <input
+                      type="text"
+                      value={name}
+                      onChange={(e) => setName(e.target.value.slice(0, MAX_NAME_LENGTH))}
+                      placeholder="이름 (최대 8자)"
+                      className="input-handwritten text-center mb-1 w-full"
+                      autoFocus
+                    />
+                    <p className="text-xs mb-5" style={{ color: "var(--pencil-gray)" }}>
+                      {name.length}/{MAX_NAME_LENGTH}
+                    </p>
+
+                    {error && (
+                      <p className="text-sm mb-3" style={{ color: "var(--flannel-red)" }}>{error}</p>
+                    )}
+
+                    <button
+                      onClick={handleCreate}
+                      disabled={loading || !name.trim()}
+                      className="btn-crayon btn-red w-full"
+                    >
+                      {loading ? "만드는 중..." : "내 앨범 만들기"}
+                    </button>
+
+                    <p className="text-xs mt-4 leading-relaxed" style={{ color: "var(--pencil-gray)" }}>
+                      사진을 올리면 아이 손그림처럼 바뀌어요
+                    </p>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* 하단 텍스트 — cover일 때만 보임 */}
+          <p className="text-center mt-5 text-sm" style={{ color: "var(--paper)", fontFamily: "var(--font-body)", visibility: phase === "cover" ? "visible" : "hidden" }}>
+            눌러서 시작하기
           </p>
         </div>
       )}
@@ -248,6 +215,13 @@ export default function LandingPage() {
           </button>
         </div>
       )}
+
+      {/* 하단 링크 */}
+      <div className="absolute bottom-4 left-0 right-0 text-center">
+        <a href="/terms" className="text-handwritten text-xs mx-2" style={{ color: "var(--paper)", opacity: 0.6 }}>이용약관</a>
+        <span className="text-xs" style={{ color: "var(--paper)", opacity: 0.4 }}>·</span>
+        <a href="/privacy" className="text-handwritten text-xs mx-2" style={{ color: "var(--paper)", opacity: 0.6 }}>개인정보처리방침</a>
+      </div>
 
       {/* fadeIn keyframe for writing phase */}
       <style jsx>{`

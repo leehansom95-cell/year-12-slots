@@ -58,7 +58,7 @@ export default function AlbumGrid({ slots, isOwner, onSlotClick }: AlbumGridProp
                 {/* 라벨 */}
                 <div className="px-1.5 py-1.5 text-center">
                   <p className="text-handwritten text-[11px] truncate" style={{ color: "var(--ink)" }}>
-                    {MONTH_LABELS[month - 1]} · {slot.friend_name ?? "나"}
+                    {slot.title ? `${MONTH_LABELS[month - 1]} · ${slot.title}` : MONTH_LABELS[month - 1]}
                   </p>
                 </div>
               </div>

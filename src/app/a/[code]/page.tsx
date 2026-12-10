@@ -78,7 +78,7 @@ function AlbumContent() {
       <div className="flex items-center justify-center min-h-dvh plaid-bg">
         <div className="paper-surface px-8 py-6 text-center" style={{ borderRadius: "4px" }}>
           <div className="text-2xl mb-2">
-            <img src="/assets/stickers/sticker-star.png" alt="" className="w-8 h-8 mx-auto float-anim" />
+            <img src="/assets/stickers/star-1.png" alt="" className="w-24 h-24 mx-auto float-anim" />
           </div>
           <p className="text-handwritten text-sm" style={{ color: "var(--pencil-gray)" }}>앨범을 불러오는 중...</p>
         </div>
@@ -106,8 +106,13 @@ function AlbumContent() {
     return (
       <div className="min-h-dvh plaid-bg flex flex-col items-center justify-center px-6" onClick={handleSkip}>
         {/* 장식 */}
-        <img src="/assets/stickers/sticker-snowflake.png" alt="" className="absolute top-6 right-6 w-10 opacity-50 pointer-events-none" />
-        <img src="/assets/stickers/sticker-heart.png" alt="" className="absolute bottom-20 left-6 w-8 opacity-50 pointer-events-none" />
+        <img src="/assets/stickers/star-1.png" alt="" className="absolute top-6 left-4 w-28 opacity-85 pointer-events-none" style={{ transform: "rotate(-15deg)" }} />
+        <img src="/assets/stickers/star-3.png" alt="" className="absolute top-4 right-3 w-36 opacity-85 pointer-events-none" style={{ transform: "rotate(10deg)" }} />
+        <img src="/assets/stickers/tape-2.png" alt="" className="absolute top-1/4 right-2 w-24 opacity-75 pointer-events-none" style={{ transform: "rotate(-5deg)" }} />
+        <img src="/assets/stickers/circle.png" alt="" className="absolute bottom-1/3 left-3 w-32 opacity-70 pointer-events-none" style={{ transform: "rotate(8deg)" }} />
+        <img src="/assets/stickers/gift.png" alt="" className="absolute bottom-24 right-5 w-20 opacity-80 pointer-events-none" style={{ transform: "rotate(12deg)" }} />
+        <img src="/assets/stickers/star-2.png" alt="" className="absolute bottom-12 left-6 w-20 opacity-85 pointer-events-none" style={{ transform: "rotate(-8deg)" }} />
+        <img src="/assets/stickers/tape-3.png" alt="" className="absolute bottom-1/3 right-4 w-28 opacity-70 pointer-events-none" style={{ transform: "rotate(3deg)" }} />
 
         <button
           onClick={phase === "cover" ? handleCoverTap : undefined}
@@ -135,27 +140,29 @@ function AlbumContent() {
   return (
     <div className="min-h-dvh plaid-bg pb-24">
       {/* 장식 */}
-      <img src="/assets/stickers/sticker-star.png" alt="" className="fixed top-4 right-4 w-8 opacity-40 pointer-events-none z-10" />
-      <img src="/assets/stickers/sticker-snowflake.png" alt="" className="fixed bottom-28 left-3 w-9 opacity-40 pointer-events-none z-10" />
+      <img src="/assets/stickers/star-1.png" alt="" className="fixed top-5 right-3 w-28 opacity-85 pointer-events-none z-10" style={{ transform: "rotate(12deg)" }} />
+      <img src="/assets/stickers/star-3.png" alt="" className="fixed bottom-28 left-1 w-36 opacity-80 pointer-events-none z-10" style={{ transform: "rotate(-10deg)" }} />
+      <img src="/assets/stickers/tape-1.png" alt="" className="fixed top-1/4 left-2 w-24 opacity-70 pointer-events-none z-10" style={{ transform: "rotate(-4deg)" }} />
+      <img src="/assets/stickers/circle.png" alt="" className="fixed top-1/3 right-1 w-20 opacity-75 pointer-events-none z-10" style={{ transform: "rotate(6deg)" }} />
+      <img src="/assets/stickers/star-2.png" alt="" className="fixed bottom-44 right-4 w-32 opacity-80 pointer-events-none z-10" style={{ transform: "rotate(-15deg)" }} />
+      <img src="/assets/stickers/gift.png" alt="" className="fixed top-12 left-3 w-20 opacity-80 pointer-events-none z-10" style={{ transform: "rotate(8deg)" }} />
+      <img src="/assets/stickers/tape-3.png" alt="" className="fixed bottom-1/3 left-4 w-28 opacity-65 pointer-events-none z-10" style={{ transform: "rotate(5deg)" }} />
 
-      {/* 헤더 */}
-      <div className="mx-4 mt-4 mb-2 paper-surface px-5 py-4" style={{ borderRadius: "4px" }}>
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="title-handwritten text-xl leading-tight">
-              {album.owner_name}의 {album.year}
-            </p>
-            <div className="mt-1">
-              <span className="speech-bubble">{filledCount}/12</span>
-            </div>
+      <div className="content-container">
+        {/* 헤더 */}
+        <div className="mx-4 mt-4 mb-2 px-5 py-4 text-center">
+          <p className="title-handwritten text-2xl leading-tight">
+            {album.owner_name}의 {album.year}
+          </p>
+          <div className="mt-1">
+            <span className="speech-bubble">{filledCount}/12</span>
           </div>
-          <img src="/assets/stickers/sticker-gift.png" alt="" className="w-10 opacity-70" style={{ transform: "rotate(8deg)" }} />
         </div>
-      </div>
 
-      {/* 내지 — 12칸 그리드 */}
-      <div className="mx-4 paper-surface stitched-border p-4" style={{ borderRadius: "4px" }}>
-        <AlbumGrid slots={slots} isOwner={isOwner} onSlotClick={handleSlotClick} />
+        {/* 내지 — 12칸 그리드 */}
+        <div className="mx-4 paper-surface stitched-border p-4" style={{ borderRadius: "4px" }}>
+          <AlbumGrid slots={slots} isOwner={isOwner} onSlotClick={handleSlotClick} />
+        </div>
       </div>
 
       {/* 하단 액션 */}
@@ -163,12 +170,20 @@ function AlbumContent() {
         <div className="max-w-[430px] mx-auto flex gap-3 p-4">
           {isOwner ? (
             <>
+              {filledCount < 12 && (
+                <button
+                  onClick={() => router.push(`/a/${code}/batch`)}
+                  className="btn-crayon btn-red flex-1 text-base"
+                >
+                  한 번에 채우기
+                </button>
+              )}
               <button onClick={handleCopyLink} className="btn-crayon btn-green flex-1 text-base">
                 {copied ? "복사됨!" : "친구에게 부탁하기"}
               </button>
               <button
                 onClick={() => router.push(`/a/${code}/result`)}
-                className="btn-crayon btn-red flex-1 text-base"
+                className="btn-crayon btn-outline-ink flex-1 text-base"
               >
                 결과물 저장
               </button>
@@ -196,7 +211,7 @@ export default function AlbumPage() {
     <Suspense fallback={
       <div className="flex items-center justify-center min-h-dvh plaid-bg">
         <div className="paper-surface px-8 py-6 text-center" style={{ borderRadius: "4px" }}>
-          <img src="/assets/stickers/sticker-star.png" alt="" className="w-8 h-8 mx-auto float-anim" />
+          <img src="/assets/stickers/star-1.png" alt="" className="w-24 h-24 mx-auto float-anim" />
           <p className="text-handwritten text-sm" style={{ color: "var(--pencil-gray)" }}>앨범을 불러오는 중...</p>
         </div>
       </div>

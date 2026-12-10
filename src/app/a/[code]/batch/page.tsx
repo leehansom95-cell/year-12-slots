@@ -1,0 +1,480 @@
+"use client";
+
+import { useParams, useRouter } from "next/navigation";
+import { useState, useEffect, useCallback, Suspense } from "react";
+import exifr from "exifr";
+import { MAX_TITLE_LENGTH, TITLE_PLACEHOLDERS } from "@/types";
+import { getDeviceId } from "@/lib/device-id";
+import { getOwnerKey } from "@/lib/owner-key";
+import type { Slot } from "@/types";
+
+type BatchStep = "select" | "assign" | "converting" | "done";
+
+interface PhotoEntry {
+  id: string;
+  file: File;
+  preview: string;
+  month: number | null; // null = 월 미정
+  title: string;
+  status: "pending" | "converting" | "done" | "failed";
+  resultUrl?: string;
+  error?: string;
+}
+
+const MONTH_LABELS = [
+  "1월", "2월", "3월", "4월", "5월", "6월",
+  "7월", "8월", "9월", "10월", "11월", "12월",
+];
+
+function BatchContent() {
+  const { code } = useParams<{ code: string }>();
+  const router = useRouter();
+
+  const [step, setStep] = useState<BatchStep>("select");
+  const [photos, setPhotos] = useState<PhotoEntry[]>([]);
+  const [filledMonths, setFilledMonths] = useState<Set<number>>(new Set());
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [convertingIdx, setConvertingIdx] = useState(-1);
+  const [doneCount, setDoneCount] = useState(0);
+  const [placeholderIdx, setPlaceholderIdx] = useState(0);
+
+  // 플레이스홀더 돌아가기
+  useEffect(() => {
+    const timer = setInterval(() => setPlaceholderIdx((i) => (i + 1) % TITLE_PLACEHOLDERS.length), 3000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // 앨범 정보 로드 → 이미 채워진 월 파악
+  const fetchAlbum = useCallback(async () => {
+    const ownerKey = getOwnerKey(code);
+    const url = ownerKey ? `/api/albums/${code}?key=${ownerKey}` : `/api/albums/${code}`;
+    const res = await fetch(url);
+    if (!res.ok) { setLoading(false); return; }
+    const data = await res.json();
+    if (!data.isOwner) { router.replace(`/a/${code}`); return; }
+    const filled = new Set<number>(
+      (data.slots as Slot[]).filter((s) => s.status === "filled").map((s) => s.month)
+    );
+    setFilledMonths(filled);
+    setLoading(false);
+  }, [code, router]);
+
+  useEffect(() => { fetchAlbum(); }, [fetchAlbum]);
+
+  const emptyMonths = Array.from({ length: 12 }, (_, i) => i + 1).filter((m) => !filledMonths.has(m));
+
+  // EXIF에서 촬영 날짜 읽기
+  async function readExifMonth(file: File): Promise<number | null> {
+    try {
+      const exif = await exifr.parse(file, { pick: ["DateTimeOriginal", "CreateDate", "ModifyDate"] });
+      const date = exif?.DateTimeOriginal ?? exif?.CreateDate ?? exif?.ModifyDate;
+      if (date instanceof Date) {
+        return date.getMonth() + 1; // 0-indexed → 1-indexed
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  // 사진 선택
+  async function handleFilesSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    const maxCount = Math.min(files.length, 10, emptyMonths.length);
+    const entries: PhotoEntry[] = [];
+    const usedMonths = new Set<number>();
+
+    for (let i = 0; i < maxCount; i++) {
+      const file = files[i];
+      if (file.size > 10 * 1024 * 1024) continue;
+      if (!file.type.startsWith("image/")) continue;
+
+      const exifMonth = await readExifMonth(file);
+
+      // 자동 배정: EXIF 월이 빈 달이고 아직 안 쓰인 경우
+      let assignedMonth: number | null = null;
+      if (exifMonth && emptyMonths.includes(exifMonth) && !usedMonths.has(exifMonth)) {
+        assignedMonth = exifMonth;
+        usedMonths.add(exifMonth);
+      }
+
+      entries.push({
+        id: `${Date.now()}-${i}`,
+        file,
+        preview: URL.createObjectURL(file),
+        month: assignedMonth,
+        title: "",
+        status: "pending",
+      });
+    }
+
+    setPhotos(entries);
+    setStep("assign");
+  }
+
+  // 월 변경
+  function handleMonthChange(id: string, month: number | null) {
+    setPhotos((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, month } : p))
+    );
+  }
+
+  // 제목 변경
+  function handleTitleChange(id: string, title: string) {
+    setPhotos((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, title: title.slice(0, MAX_TITLE_LENGTH) } : p))
+    );
+  }
+
+  // 사진 제거
+  function handleRemovePhoto(id: string) {
+    setPhotos((prev) => prev.filter((p) => p.id !== id));
+  }
+
+  // 유효성 검사: 월이 겹치는지, 월 미정인지
+  function getAssignedMonths(): Map<number, string[]> {
+    const map = new Map<number, string[]>();
+    for (const p of photos) {
+      if (p.month === null) continue;
+      const list = map.get(p.month) ?? [];
+      list.push(p.id);
+      map.set(p.month, list);
+    }
+    return map;
+  }
+
+  function hasConflict(): boolean {
+    const assigned = getAssignedMonths();
+    for (const [, ids] of assigned) {
+      if (ids.length > 1) return true;
+    }
+    return false;
+  }
+
+  // 사용 가능한 월 목록 (특정 사진의 드롭다운용)
+  function availableMonths(currentPhotoId: string): number[] {
+    const usedByOthers = new Set<number>();
+    for (const p of photos) {
+      if (p.id !== currentPhotoId && p.month !== null) {
+        usedByOthers.add(p.month);
+      }
+    }
+    return emptyMonths.filter((m) => !usedByOthers.has(m));
+  }
+
+  // 확정 → 순차 변환
+  async function handleStartConvert() {
+    const validPhotos = photos.filter((p) => p.month !== null);
+    if (validPhotos.length === 0) return;
+
+    setStep("converting");
+    const deviceId = getDeviceId();
+    const ownerKey = getOwnerKey(code);
+    let completed = 0;
+
+    for (let i = 0; i < validPhotos.length; i++) {
+      const photo = validPhotos[i];
+      setConvertingIdx(i);
+      setPhotos((prev) =>
+        prev.map((p) => (p.id === photo.id ? { ...p, status: "converting" } : p))
+      );
+
+      try {
+        // 1. 변환
+        const formData = new FormData();
+        formData.append("photo", photo.file);
+        formData.append("albumCode", code);
+        formData.append("month", String(photo.month));
+        formData.append("deviceId", deviceId);
+        const genRes = await fetch("/api/generate", { method: "POST", body: formData });
+        if (!genRes.ok) {
+          const data = await genRes.json();
+          throw new Error(data.error || "변환 실패");
+        }
+        const genData = await genRes.json();
+
+        // 2. 저장
+        const saveUrl = ownerKey
+          ? `/api/albums/${code}/slots/${photo.month}?key=${ownerKey}`
+          : `/api/albums/${code}/slots/${photo.month}`;
+        const saveRes = await fetch(saveUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: photo.title.trim() || null,
+            imagePath: genData.imageUrl,
+            deviceId,
+          }),
+        });
+
+        if (!saveRes.ok) {
+          const data = await saveRes.json();
+          throw new Error(data.error || "저장 실패");
+        }
+
+        setPhotos((prev) =>
+          prev.map((p) => (p.id === photo.id ? { ...p, status: "done", resultUrl: genData.imageUrl } : p))
+        );
+        completed++;
+        setDoneCount(completed);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "오류 발생";
+        setPhotos((prev) =>
+          prev.map((p) => (p.id === photo.id ? { ...p, status: "failed", error: msg } : p))
+        );
+        // 한도 걸리면 중단
+        if (msg.includes("예산") || msg.includes("한도") || msg.includes("budget")) {
+          setError("변환 한도에 도달했어요. 완성된 칸까지 저장했어요.");
+          break;
+        }
+      }
+    }
+
+    setStep("done");
+  }
+
+  const readyCount = photos.filter((p) => p.month !== null).length;
+  const unassigned = photos.filter((p) => p.month === null).length;
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-dvh plaid-bg">
+        <div className="paper-surface px-8 py-6 text-center" style={{ borderRadius: "4px" }}>
+          <img src="/assets/stickers/star-1.png" alt="" className="w-24 h-24 mx-auto float-anim" />
+          <p className="text-handwritten text-sm" style={{ color: "var(--pencil-gray)" }}>불러오는 중...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-dvh plaid-bg">
+      {/* 장식 */}
+      <img src="/assets/stickers/star-1.png" alt="" className="fixed top-3 right-2 w-28 opacity-85 pointer-events-none z-10" style={{ transform: "rotate(10deg)" }} />
+      <img src="/assets/stickers/star-3.png" alt="" className="fixed bottom-20 left-2 w-36 opacity-80 pointer-events-none z-10" style={{ transform: "rotate(-12deg)" }} />
+      <img src="/assets/stickers/tape-2.png" alt="" className="fixed top-1/4 left-1 w-24 opacity-70 pointer-events-none z-10" style={{ transform: "rotate(5deg)" }} />
+      <img src="/assets/stickers/circle.png" alt="" className="fixed bottom-1/3 right-3 w-20 opacity-75 pointer-events-none z-10" style={{ transform: "rotate(-8deg)" }} />
+
+      <div className="content-container px-4 py-6">
+        {/* 사진 선택 */}
+        {step === "select" && (
+          <div className="paper-surface stitched-border px-5 py-6" style={{ borderRadius: "4px" }}>
+            <h2 className="text-handwritten text-xl font-bold mb-2" style={{ color: "var(--ink)" }}>
+              사진 여러 장으로 한 번에 채우기
+            </h2>
+            <p className="text-handwritten text-sm mb-6" style={{ color: "var(--pencil-gray)" }}>
+              최대 {Math.min(10, emptyMonths.length)}장까지 골라주세요.
+              {emptyMonths.length < 12 && ` 남은 ${emptyMonths.length}칸은 친구에게 부탁해보세요.`}
+            </p>
+
+            <label className="flex flex-col items-center justify-center py-16 rounded cursor-pointer"
+              style={{ border: "2.5px dashed var(--pencil-gray)", background: "var(--cream)" }}>
+              <img src="/assets/stickers/gift.png" alt="" className="w-20 mb-3 opacity-80" />
+              <span className="text-handwritten text-base" style={{ color: "var(--pencil-gray)" }}>눌러서 사진 선택</span>
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={handleFilesSelect}
+                className="hidden"
+              />
+            </label>
+
+            <button
+              onClick={() => router.back()}
+              className="btn-crayon btn-outline-ink w-full mt-4 text-base"
+            >
+              돌아가기
+            </button>
+          </div>
+        )}
+
+        {/* 월 배정 + 제목 */}
+        {step === "assign" && (
+          <div className="paper-surface stitched-border px-5 py-6" style={{ borderRadius: "4px" }}>
+            <h2 className="text-handwritten text-xl font-bold mb-1" style={{ color: "var(--ink)" }}>
+              사진 {photos.length}장을 골랐어요
+            </h2>
+            <p className="text-handwritten text-sm mb-5" style={{ color: "var(--pencil-gray)" }}>
+              촬영 날짜로 월을 맞췄어요. 바꿔도 돼요.
+            </p>
+
+            <div className="flex flex-col gap-4">
+              {photos.map((photo) => (
+                <div key={photo.id} className="flex gap-3 p-3 rounded" style={{ background: "var(--cream)", border: "1.5px solid var(--ink)" }}>
+                  {/* 썸네일 */}
+                  <div className="w-20 h-20 rounded overflow-hidden flex-shrink-0" style={{ border: "1px solid var(--ink)" }}>
+                    <img src={photo.preview} alt="" className="w-full h-full object-cover" />
+                  </div>
+
+                  <div className="flex-1 min-w-0 flex flex-col gap-2">
+                    {/* 월 선택 */}
+                    <select
+                      value={photo.month ?? ""}
+                      onChange={(e) => handleMonthChange(photo.id, e.target.value ? Number(e.target.value) : null)}
+                      className="text-handwritten text-sm px-2 py-1.5 rounded"
+                      style={{ border: "1.5px solid var(--ink)", background: "var(--paper)", color: "var(--ink)" }}
+                    >
+                      <option value="">월 선택</option>
+                      {availableMonths(photo.id).map((m) => (
+                        <option key={m} value={m} selected={photo.month === m}>
+                          {MONTH_LABELS[m - 1]}
+                        </option>
+                      ))}
+                      {/* 현재 선택된 월도 표시 */}
+                      {photo.month && !availableMonths(photo.id).includes(photo.month) && (
+                        <option value={photo.month}>{MONTH_LABELS[photo.month - 1]}</option>
+                      )}
+                    </select>
+
+                    {/* 제목 */}
+                    <input
+                      type="text"
+                      value={photo.title}
+                      onChange={(e) => handleTitleChange(photo.id, e.target.value)}
+                      placeholder={TITLE_PLACEHOLDERS[placeholderIdx]}
+                      className="text-handwritten text-sm px-2 py-1.5 rounded w-full"
+                      style={{ border: "1.5px solid var(--pencil-gray)", background: "#fff", color: "var(--ink)" }}
+                    />
+
+                    {/* 삭제 */}
+                    <button
+                      onClick={() => handleRemovePhoto(photo.id)}
+                      className="text-handwritten text-xs self-start"
+                      style={{ color: "var(--flannel-red)" }}
+                    >
+                      빼기
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {unassigned > 0 && (
+              <p className="text-handwritten text-xs mt-3" style={{ color: "var(--flannel-red)" }}>
+                월을 선택하지 않은 사진 {unassigned}장은 건너뛰어요
+              </p>
+            )}
+
+            {hasConflict() && (
+              <p className="text-handwritten text-xs mt-2" style={{ color: "var(--flannel-red)" }}>
+                같은 달에 여러 사진이 있어요. 정리해주세요.
+              </p>
+            )}
+
+            <div className="flex gap-3 mt-5">
+              <button
+                onClick={() => { setPhotos([]); setStep("select"); }}
+                className="btn-crayon btn-outline-ink flex-1 text-base"
+              >
+                다시 고르기
+              </button>
+              <button
+                onClick={handleStartConvert}
+                disabled={readyCount === 0 || hasConflict()}
+                className="btn-crayon btn-red flex-1 text-base"
+              >
+                {readyCount}장 변환 시작
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* 변환 중 */}
+        {step === "converting" && (
+          <div className="paper-surface stitched-border px-5 py-6" style={{ borderRadius: "4px" }}>
+            <h2 className="text-handwritten text-xl font-bold mb-4 text-center" style={{ color: "var(--ink)" }}>
+              손그림으로 바꾸는 중...
+            </h2>
+
+            <div className="flex flex-col gap-3">
+              {photos.filter((p) => p.month !== null).map((photo, i) => (
+                <div key={photo.id} className="flex items-center gap-3 p-3 rounded" style={{
+                  background: photo.status === "done" ? "rgba(30,91,50,0.08)" : photo.status === "failed" ? "rgba(180,42,34,0.08)" : "var(--cream)",
+                  border: `1.5px solid ${photo.status === "done" ? "var(--pine-green)" : photo.status === "failed" ? "var(--flannel-red)" : "var(--ink)"}`,
+                }}>
+                  <div className="w-14 h-14 rounded overflow-hidden flex-shrink-0" style={{ border: "1px solid var(--ink)" }}>
+                    <img src={photo.resultUrl ?? photo.preview} alt="" className="w-full h-full object-cover" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-handwritten text-sm font-bold truncate" style={{ color: "var(--ink)" }}>
+                      {MONTH_LABELS[photo.month! - 1]}
+                      {photo.title ? ` · ${photo.title}` : ""}
+                    </p>
+                    <p className="text-handwritten text-xs" style={{ color: "var(--pencil-gray)" }}>
+                      {photo.status === "converting" ? "변환 중..." :
+                       photo.status === "done" ? "완료!" :
+                       photo.status === "failed" ? (photo.error ?? "실패") :
+                       "대기 중"}
+                    </p>
+                  </div>
+                  {photo.status === "converting" && (
+                    <img src="/assets/stickers/star-2.png" alt="" className="w-8 float-anim flex-shrink-0" />
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <p className="text-handwritten text-sm text-center mt-4" style={{ color: "var(--pencil-gray)" }}>
+              {convertingIdx + 1} / {photos.filter((p) => p.month !== null).length}
+            </p>
+          </div>
+        )}
+
+        {/* 완료 */}
+        {step === "done" && (
+          <div className="paper-surface stitched-border px-5 py-8 text-center" style={{ borderRadius: "4px" }}>
+            <img src="/assets/stickers/gift.png" alt="" className="w-28 mx-auto mb-4" />
+            <h2 className="title-handwritten text-2xl mb-2">
+              {doneCount}칸 채웠어요!
+            </h2>
+
+            {error && (
+              <p className="text-handwritten text-sm mb-4" style={{ color: "var(--flannel-red)" }}>
+                {error}
+              </p>
+            )}
+
+            {photos.some((p) => p.status === "failed") && (
+              <p className="text-handwritten text-sm mb-4" style={{ color: "var(--pencil-gray)" }}>
+                실패한 사진은 내일 다시 시도해보세요
+              </p>
+            )}
+
+            <div className="flex flex-col gap-3 mt-4">
+              <button
+                onClick={() => router.push(`/a/${code}`)}
+                className="btn-crayon btn-red w-full text-base"
+              >
+                앨범 보러 가기
+              </button>
+              <button
+                onClick={() => router.push(`/a/${code}/result`)}
+                className="btn-crayon btn-outline-ink w-full text-base"
+              >
+                결과물 저장하기
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function BatchPage() {
+  return (
+    <Suspense fallback={
+      <div className="flex items-center justify-center min-h-dvh plaid-bg">
+        <div className="paper-surface px-8 py-6 text-center" style={{ borderRadius: "4px" }}>
+          <p className="text-handwritten text-sm" style={{ color: "var(--pencil-gray)" }}>로딩 중...</p>
+        </div>
+      </div>
+    }>
+      <BatchContent />
+    </Suspense>
+  );
+}

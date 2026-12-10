@@ -1,11 +1,11 @@
 "use client";
 
 import { useParams, useSearchParams, useRouter } from "next/navigation";
-import { useState, Suspense } from "react";
-import { CAPTION_TEMPLATES, MAX_NAME_LENGTH, MAX_CAPTION_LENGTH } from "@/types";
+import { useState, useEffect, Suspense } from "react";
+import { TITLE_PLACEHOLDERS, MAX_TITLE_LENGTH } from "@/types";
 import { getDeviceId } from "@/lib/device-id";
 
-type Step = "name" | "photo" | "consent" | "caption" | "generating" | "preview";
+type Step = "photo" | "consent" | "generating" | "preview";
 
 const MONTH_LABELS = [
   "1월", "2월", "3월", "4월", "5월", "6월",
@@ -18,15 +18,22 @@ function FillFlow() {
   const month = Number(searchParams.get("m") || "1");
   const router = useRouter();
 
-  const [step, setStep] = useState<Step>("name");
-  const [name, setName] = useState("");
+  const [step, setStep] = useState<Step>("photo");
   const [photo, setPhoto] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState("");
-  const [caption, setCaption] = useState("");
-  const [customCaption, setCustomCaption] = useState("");
+  const [title, setTitle] = useState("");
   const [generatedImage, setGeneratedImage] = useState("");
   const [error, setError] = useState("");
   const [retryCount, setRetryCount] = useState(0);
+  const [placeholderIdx, setPlaceholderIdx] = useState(0);
+
+  // 플레이스홀더 돌아가며 보여주기
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setPlaceholderIdx((i) => (i + 1) % TITLE_PLACEHOLDERS.length);
+    }, 3000);
+    return () => clearInterval(timer);
+  }, []);
 
   function handlePhotoSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -59,17 +66,16 @@ function FillFlow() {
       setStep("preview");
     } catch (err) {
       setError(err instanceof Error ? err.message : "변환에 실패했어요");
-      setStep("caption");
+      setStep("photo");
     }
   }
 
   async function handleConfirm() {
     const deviceId = getDeviceId();
-    const finalCaption = caption === "custom" ? customCaption : caption;
     const res = await fetch(`/api/albums/${code}/slots/${month}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ friendName: name, caption: finalCaption, imagePath: generatedImage, deviceId }),
+      body: JSON.stringify({ title: title.trim() || null, imagePath: generatedImage, deviceId }),
     });
     if (res.ok) {
       router.push(`/a/${code}/done`);
@@ -85,134 +91,93 @@ function FillFlow() {
     handleGenerate();
   }
 
-  const progressPct =
-    step === "name" ? 16 : step === "photo" ? 32 : step === "consent" ? 48
-    : step === "caption" ? 64 : step === "generating" ? 80 : 100;
-
   return (
-    <div className="min-h-dvh plaid-bg px-4 py-6">
+    <div className="min-h-dvh plaid-bg">
       {/* 장식 */}
-      <img src="/assets/stickers/sticker-star.png" alt="" className="fixed top-4 right-4 w-8 opacity-40 pointer-events-none" />
+      <img src="/assets/stickers/star-1.png" alt="" className="fixed top-3 right-2 w-36 opacity-85 pointer-events-none" style={{ transform: "rotate(10deg)" }} />
+      <img src="/assets/stickers/star-3.png" alt="" className="fixed bottom-20 left-2 w-28 opacity-80 pointer-events-none" style={{ transform: "rotate(-12deg)" }} />
+      <img src="/assets/stickers/tape-1.png" alt="" className="fixed top-1/3 left-1 w-24 opacity-70 pointer-events-none" style={{ transform: "rotate(4deg)" }} />
+      <img src="/assets/stickers/circle.png" alt="" className="fixed bottom-1/3 right-3 w-20 opacity-75 pointer-events-none" style={{ transform: "rotate(-8deg)" }} />
+      <img src="/assets/stickers/star-2.png" alt="" className="fixed top-14 left-5 w-20 opacity-80 pointer-events-none" style={{ transform: "rotate(20deg)" }} />
+      <img src="/assets/stickers/gift.png" alt="" className="fixed bottom-10 right-5 w-24 opacity-75 pointer-events-none" style={{ transform: "rotate(-5deg)" }} />
 
-      <div className="paper-surface stitched-border px-5 py-6" style={{ borderRadius: "4px" }}>
-        {/* 진행도 */}
-        <div className="flex items-center gap-2 mb-6">
-          <span className="speech-bubble">{MONTH_LABELS[month - 1]}</span>
-          <div className="flex-1 h-2 rounded-full overflow-hidden" style={{ background: "var(--cream)" }}>
-            <div className="h-full rounded-full transition-all duration-300" style={{ background: "var(--flannel-red)", width: `${progressPct}%` }} />
-          </div>
-        </div>
-
-        {/* 이름 */}
-        {step === "name" && (
-          <div className="flex flex-col gap-5">
-            <h2 className="text-handwritten text-xl font-bold" style={{ color: "var(--ink)" }}>이름을 알려주세요</h2>
-            <input
-              type="text" value={name}
-              onChange={(e) => setName(e.target.value.slice(0, MAX_NAME_LENGTH))}
-              placeholder="이름 (최대 8자)" className="input-handwritten" autoFocus
-            />
-            <p className="text-handwritten text-xs" style={{ color: "var(--pencil-gray)" }}>{name.length}/{MAX_NAME_LENGTH}</p>
-            <button onClick={() => setStep("photo")} disabled={!name.trim()} className="btn-crayon btn-red w-full">다음</button>
-          </div>
-        )}
-
-        {/* 사진 */}
-        {step === "photo" && (
-          <div className="flex flex-col gap-5">
-            <h2 className="text-handwritten text-xl font-bold" style={{ color: "var(--ink)" }}>사진을 골라주세요</h2>
-            <p className="text-handwritten text-sm" style={{ color: "var(--pencil-gray)" }}>손그림으로 바뀌어요</p>
-            <label className="flex flex-col items-center justify-center aspect-square rounded cursor-pointer"
-              style={{ border: "2.5px dashed var(--pencil-gray)", background: "var(--cream)" }}>
-              {photoPreview ? (
-                <img src={photoPreview} alt="선택한 사진" className="w-full h-full object-cover rounded" />
-              ) : (
-                <>
-                  <img src="/assets/stickers/sticker-heart.png" alt="" className="w-10 mb-2 opacity-60" />
-                  <span className="text-handwritten text-sm" style={{ color: "var(--pencil-gray)" }}>눌러서 사진 선택</span>
-                </>
-              )}
-              <input type="file" accept="image/*" onChange={handlePhotoSelect} className="hidden" />
-            </label>
-            {error && <p className="text-handwritten text-xs" style={{ color: "var(--flannel-red)" }}>{error}</p>}
-          </div>
-        )}
-
-        {/* 동의 */}
-        {step === "consent" && (
-          <div className="flex flex-col gap-5">
-            <h2 className="text-handwritten text-xl font-bold" style={{ color: "var(--ink)" }}>확인해주세요</h2>
-            {photoPreview && <img src={photoPreview} alt="선택한 사진" className="w-full aspect-square object-cover rounded polaroid-card" />}
-            <button onClick={() => setStep("caption")} className="btn-crayon btn-red w-full">사진 속 사람들에게 허락받았어요</button>
-            <button onClick={() => setStep("photo")} className="btn-crayon btn-outline-ink w-full">다른 사진 고르기</button>
-          </div>
-        )}
-
-        {/* 문구 */}
-        {step === "caption" && (
-          <div className="flex flex-col gap-4">
-            <h2 className="text-handwritten text-xl font-bold" style={{ color: "var(--ink)" }}>어떤 날이었나요?</h2>
-            <div className="grid grid-cols-2 gap-2">
-              {CAPTION_TEMPLATES.map((tmpl) => (
-                <button key={tmpl}
-                  onClick={() => { setCaption(tmpl); setCustomCaption(""); }}
-                  className="text-handwritten py-3 px-3 rounded text-sm transition-all"
-                  style={{
-                    border: caption === tmpl ? "2.5px solid var(--flannel-red)" : "2px solid var(--pencil-gray)",
-                    background: caption === tmpl ? "rgba(180,42,34,0.08)" : "var(--cream)",
-                    fontWeight: caption === tmpl ? 700 : 400,
-                    color: "var(--ink)",
-                  }}
-                >{tmpl}</button>
-              ))}
+      <div className="content-container px-4 py-6">
+        <div className="paper-surface stitched-border px-5 py-6" style={{ borderRadius: "4px" }}>
+          {/* 사진 */}
+          {step === "photo" && (
+            <div className="flex flex-col gap-5">
+              <h2 className="text-handwritten text-xl font-bold" style={{ color: "var(--ink)" }}>
+                {MONTH_LABELS[month - 1]} 사진을 골라주세요
+              </h2>
+              <p className="text-handwritten text-sm" style={{ color: "var(--pencil-gray)" }}>손그림으로 바뀌어요</p>
+              <label className="flex flex-col items-center justify-center aspect-square rounded cursor-pointer"
+                style={{ border: "2.5px dashed var(--pencil-gray)", background: "var(--cream)" }}>
+                {photoPreview ? (
+                  <img src={photoPreview} alt="선택한 사진" className="w-full h-full object-cover rounded" />
+                ) : (
+                  <>
+                    <img src="/assets/stickers/circle.png" alt="" className="w-24 mb-2 opacity-90" />
+                    <span className="text-handwritten text-sm" style={{ color: "var(--pencil-gray)" }}>눌러서 사진 선택</span>
+                  </>
+                )}
+                <input type="file" accept="image/*" onChange={handlePhotoSelect} className="hidden" />
+              </label>
+              {error && <p className="text-handwritten text-xs" style={{ color: "var(--flannel-red)" }}>{error}</p>}
             </div>
-            <div className="relative">
-              <input type="text" value={customCaption}
-                onChange={(e) => { setCustomCaption(e.target.value.slice(0, MAX_CAPTION_LENGTH)); setCaption("custom"); }}
-                placeholder="직접 입력 (최대 12자)" className="input-handwritten" />
-              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-handwritten text-xs" style={{ color: "var(--pencil-gray)" }}>
-                {customCaption.length}/{MAX_CAPTION_LENGTH}
-              </span>
+          )}
+
+          {/* 동의 */}
+          {step === "consent" && (
+            <div className="flex flex-col gap-5">
+              <h2 className="text-handwritten text-xl font-bold" style={{ color: "var(--ink)" }}>확인해주세요</h2>
+              {photoPreview && <img src={photoPreview} alt="선택한 사진" className="w-full aspect-square object-cover rounded polaroid-card" />}
+              <button onClick={handleGenerate} className="btn-crayon btn-red w-full">사진 속 사람들에게 허락받았어요</button>
+              <button onClick={() => setStep("photo")} className="btn-crayon btn-outline-ink w-full">다른 사진 고르기</button>
             </div>
-            {error && <p className="text-handwritten text-xs" style={{ color: "var(--flannel-red)" }}>{error}</p>}
-            <button onClick={handleGenerate}
-              disabled={!caption || (caption === "custom" && !customCaption.trim())}
-              className="btn-crayon btn-red w-full mt-1">그림으로 바꾸기</button>
-          </div>
-        )}
+          )}
 
-        {/* 변환 중 */}
-        {step === "generating" && (
-          <div className="flex flex-col items-center justify-center min-h-[50dvh] gap-4">
-            <img src="/assets/stickers/sticker-star.png" alt="" className="w-14 float-anim" />
-            <p className="text-handwritten text-sm" style={{ color: "var(--pencil-gray)" }}>손그림으로 바꾸는 중...</p>
-          </div>
-        )}
+          {/* 변환 중 */}
+          {step === "generating" && (
+            <div className="flex flex-col items-center justify-center min-h-[50dvh] gap-4">
+              <img src="/assets/stickers/star-2.png" alt="" className="w-32 float-anim" />
+              <p className="text-handwritten text-sm" style={{ color: "var(--pencil-gray)" }}>손그림으로 바꾸는 중...</p>
+            </div>
+          )}
 
-        {/* 미리보기 */}
-        {step === "preview" && (
-          <div className="flex flex-col gap-5">
-            <h2 className="text-handwritten text-xl font-bold" style={{ color: "var(--ink)" }}>어때요?</h2>
-            {generatedImage && (
-              <div className="polaroid-card overflow-hidden">
-                <img src={generatedImage} alt="변환된 그림" className="w-full aspect-square object-cover" />
-                <div className="px-2 py-2 text-center">
-                  <p className="text-handwritten text-sm" style={{ color: "var(--ink)" }}>
-                    {MONTH_LABELS[month - 1]} · {name}
-                  </p>
+          {/* 미리보기 + 제목 입력 */}
+          {step === "preview" && (
+            <div className="flex flex-col gap-5">
+              <h2 className="text-handwritten text-xl font-bold" style={{ color: "var(--ink)" }}>어때요?</h2>
+              {generatedImage && (
+                <div className="polaroid-card overflow-hidden">
+                  <img src={generatedImage} alt="변환된 그림" className="w-full aspect-square object-cover" />
                 </div>
+              )}
+
+              <div className="flex gap-3">
+                <button onClick={handleRetry} disabled={retryCount >= 1}
+                  className="btn-crayon btn-outline-ink flex-1" style={{ opacity: retryCount >= 1 ? 0.4 : 1 }}>
+                  다시 만들기 ({1 - retryCount}회)
+                </button>
               </div>
-            )}
-            <div className="flex gap-3">
-              <button onClick={handleRetry} disabled={retryCount >= 1}
-                className="btn-crayon btn-outline-ink flex-1" style={{ opacity: retryCount >= 1 ? 0.4 : 1 }}>
-                다시 만들기 ({1 - retryCount}회)
-              </button>
-              <button onClick={handleConfirm} className="btn-crayon btn-red flex-1">이걸로 할래요</button>
+
+              <h2 className="text-handwritten text-lg font-bold mt-2" style={{ color: "var(--ink)" }}>제목을 붙여주세요</h2>
+              <p className="text-handwritten text-xs" style={{ color: "var(--pencil-gray)" }}>안 써도 괜찮아요</p>
+              <div className="relative">
+                <input type="text" value={title}
+                  onChange={(e) => setTitle(e.target.value.slice(0, MAX_TITLE_LENGTH))}
+                  placeholder={TITLE_PLACEHOLDERS[placeholderIdx]}
+                  className="input-handwritten" />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-handwritten text-xs" style={{ color: "var(--pencil-gray)" }}>
+                  {title.length}/{MAX_TITLE_LENGTH}
+                </span>
+              </div>
+
+              {error && <p className="text-handwritten text-xs text-center" style={{ color: "var(--flannel-red)" }}>{error}</p>}
+              <button onClick={handleConfirm} className="btn-crayon btn-red w-full">완료</button>
             </div>
-            {error && <p className="text-handwritten text-xs text-center" style={{ color: "var(--flannel-red)" }}>{error}</p>}
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );
