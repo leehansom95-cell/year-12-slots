@@ -171,22 +171,12 @@ function AlbumContent() {
           {isOwner ? (
             <>
               {filledCount < 12 && (
-                <button
-                  onClick={() => router.push(`/a/${code}/batch`)}
-                  className="btn-crayon btn-red flex-1 text-base"
-                >
-                  한 번에 채우기
-                </button>
+                <button onClick={() => router.push(`/a/${code}/batch`)} className="btn-crayon btn-red flex-1 text-sm whitespace-nowrap">한번에 채우기</button>
               )}
-              <button onClick={handleCopyLink} className="btn-crayon btn-green flex-1 text-base">
-                {copied ? "복사됨!" : "친구에게 부탁하기"}
+              <button onClick={handleCopyLink} className="btn-crayon btn-green flex-1 text-sm whitespace-nowrap">
+                {copied ? "복사됨!" : "공유하기"}
               </button>
-              <button
-                onClick={() => router.push(`/a/${code}/result`)}
-                className="btn-crayon btn-outline-ink flex-1 text-base"
-              >
-                결과물 저장
-              </button>
+              <button onClick={() => router.push(`/a/${code}/result`)} className="btn-crayon btn-outline-ink flex-1 text-sm whitespace-nowrap">저장하기</button>
             </>
           ) : (
             <button

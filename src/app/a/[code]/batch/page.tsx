@@ -83,7 +83,7 @@ function BatchContent() {
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
-    const maxCount = Math.min(files.length, 10, emptyMonths.length);
+    const maxCount = Math.min(files.length, 12, emptyMonths.length);
     const entries: PhotoEntry[] = [];
     const usedMonths = new Set<number>();
 
@@ -266,8 +266,8 @@ function BatchContent() {
               사진 여러 장으로 한 번에 채우기
             </h2>
             <p className="text-handwritten text-sm mb-6" style={{ color: "var(--pencil-gray)" }}>
-              최대 {Math.min(10, emptyMonths.length)}장까지 골라주세요.
-              {emptyMonths.length < 12 && ` 남은 ${emptyMonths.length}칸은 친구에게 부탁해보세요.`}
+              최대 {emptyMonths.length}장까지 골라주세요.
+              {emptyMonths.length < 12 && ` 나머지는 친구에게 부탁해보세요.`}
             </p>
 
             <label className="flex flex-col items-center justify-center py-16 rounded cursor-pointer"
