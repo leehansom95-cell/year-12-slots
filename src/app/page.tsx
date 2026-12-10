@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { saveOwnerKey } from "@/lib/owner-key";
 import { MAX_NAME_LENGTH } from "@/types";
 
-type Phase = "cover" | "opening" | "input" | "dropping" | "writing" | "links";
+type Phase = "cover" | "opening" | "input" | "dropping" | "writing";
 
 
 export default function LandingPage() {
@@ -14,9 +14,6 @@ export default function LandingPage() {
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [albumCode, setAlbumCode] = useState("");
-  const [ownerKey, setOwnerKeyState] = useState("");
-  const [copied, setCopied] = useState<"share" | "admin" | null>(null);
   const coverRef = useRef<HTMLDivElement>(null);
 
   function handleCoverTap() {
@@ -43,29 +40,18 @@ export default function LandingPage() {
         return;
       }
 
-      setAlbumCode(data.album.code);
-      setOwnerKeyState(data.ownerKey);
       saveOwnerKey(data.album.code, data.ownerKey);
 
-      // 떨어지는 애니메이션
+      // 떨어지는 애니메이션 후 앨범으로 이동
       setPhase("dropping");
       setTimeout(() => setPhase("writing"), 650);
-      setTimeout(() => setPhase("links"), 1800);
+      setTimeout(() => router.push(`/a/${data.album.code}`), 1800);
     } catch {
       setError("네트워크 오류가 발생했습니다.");
     } finally {
       setLoading(false);
     }
   }
-
-  async function copyToClipboard(text: string, type: "share" | "admin") {
-    await navigator.clipboard.writeText(text);
-    setCopied(type);
-    setTimeout(() => setCopied(null), 2000);
-  }
-
-  const shareUrl = typeof window !== "undefined" ? `${window.location.origin}/a/${albumCode}` : "";
-  const adminUrl = typeof window !== "undefined" ? `${window.location.origin}/a/${albumCode}/edit?key=${ownerKey}` : "";
 
   return (
     <div className="min-h-dvh plaid-bg flex flex-col items-center justify-center px-6 py-10 relative overflow-hidden">
@@ -162,57 +148,6 @@ export default function LandingPage() {
               </p>
             </div>
           </div>
-        </div>
-      )}
-
-      {/* ═══ Phase: 링크 안내 ═══ */}
-      {phase === "links" && (
-        <div className="paper-surface stitched-border w-full max-w-[340px] px-6 py-7" style={{ borderRadius: "4px" }}>
-          <p className="title-handwritten text-2xl text-center mb-1">
-            {name.trim()}의 {new Date().getFullYear()}
-          </p>
-          <p className="text-handwritten text-sm text-center mb-5" style={{ color: "var(--pencil-gray)" }}>
-            앨범이 만들어졌어요
-          </p>
-
-          {/* 관리 링크 — 강조 */}
-          <div className="mb-4 p-4 rounded" style={{ background: "rgba(180,42,34,0.08)", border: "2px solid var(--flannel-red)" }}>
-            <p className="text-handwritten text-sm font-bold mb-2" style={{ color: "var(--flannel-red)" }}>
-              나만 보는 관리 링크
-            </p>
-            <p className="text-xs mb-3" style={{ color: "var(--pencil-gray)" }}>
-              이 링크를 꼭 저장하세요! 잃어버리면 앨범을 관리할 수 없어요.
-            </p>
-            <button
-              onClick={() => copyToClipboard(adminUrl, "admin")}
-              className="btn-crayon btn-red w-full text-base"
-            >
-              {copied === "admin" ? "복사됨!" : "관리 링크 복사하기"}
-            </button>
-          </div>
-
-          {/* 공유 링크 */}
-          <div className="mb-4 p-4 rounded" style={{ background: "rgba(30,91,50,0.08)", border: "2px solid var(--pine-green)" }}>
-            <p className="text-handwritten text-sm font-bold mb-2" style={{ color: "var(--pine-green)" }}>
-              친구에게 보낼 링크
-            </p>
-            <p className="text-xs mb-3" style={{ color: "var(--pencil-gray)" }}>
-              친구들이 이 링크로 들어와서 칸을 채워줄 수 있어요.
-            </p>
-            <button
-              onClick={() => copyToClipboard(shareUrl, "share")}
-              className="btn-crayon btn-green w-full text-base"
-            >
-              {copied === "share" ? "복사됨!" : "공유 링크 복사하기"}
-            </button>
-          </div>
-
-          <button
-            onClick={() => router.push(`/a/${albumCode}`)}
-            className="btn-crayon btn-outline-ink w-full text-base"
-          >
-            앨범 보러 가기
-          </button>
         </div>
       )}
 

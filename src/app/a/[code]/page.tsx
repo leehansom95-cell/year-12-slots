@@ -167,16 +167,16 @@ function AlbumContent() {
 
       {/* 하단 액션 */}
       <div className="fixed bottom-0 left-0 right-0 z-20" style={{ background: "rgba(42,34,30,0.95)" }}>
-        <div className="max-w-[430px] mx-auto flex gap-3 p-4">
+        <div className="max-w-[430px] mx-auto flex justify-center gap-3 p-4">
           {isOwner ? (
             <>
               {filledCount < 12 && (
-                <button onClick={() => router.push(`/a/${code}/batch`)} className="btn-crayon btn-red flex-1 text-sm whitespace-nowrap">한번에 채우기</button>
+                <button onClick={() => router.push(`/a/${code}/batch`)} className="btn-crayon btn-red text-sm whitespace-nowrap">한번에 채우기</button>
               )}
-              <button onClick={handleCopyLink} className="btn-crayon btn-green flex-1 text-sm whitespace-nowrap">
+              <button onClick={handleCopyLink} className="btn-crayon btn-green text-sm whitespace-nowrap">
                 {copied ? "복사됨!" : "공유하기"}
               </button>
-              <button onClick={() => router.push(`/a/${code}/result`)} className="btn-crayon btn-outline-ink flex-1 text-sm whitespace-nowrap">저장하기</button>
+              <button onClick={() => router.push(`/a/${code}/result`)} className="btn-crayon btn-outline-ink text-sm whitespace-nowrap">저장하기</button>
             </>
           ) : (
             <button
