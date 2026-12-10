@@ -253,10 +253,10 @@ function BatchContent() {
   return (
     <div className="min-h-dvh plaid-bg">
       {/* 장식 */}
-      <img src="/assets/stickers/star-1.png" alt="" className="fixed top-3 right-2 w-28 opacity-85 pointer-events-none z-10" style={{ transform: "rotate(10deg)" }} />
-      <img src="/assets/stickers/star-3.png" alt="" className="fixed bottom-20 left-2 w-36 opacity-80 pointer-events-none z-10" style={{ transform: "rotate(-12deg)" }} />
-      <img src="/assets/stickers/tape-2.png" alt="" className="fixed top-1/4 left-1 w-24 opacity-70 pointer-events-none z-10" style={{ transform: "rotate(5deg)" }} />
-      <img src="/assets/stickers/circle.png" alt="" className="fixed bottom-1/3 right-3 w-20 opacity-75 pointer-events-none z-10" style={{ transform: "rotate(-8deg)" }} />
+      <img src="/assets/stickers/star-1.png" alt="" className="fixed top-3 right-2 w-28 opacity-85 pointer-events-none z-0" style={{ transform: "rotate(10deg)" }} />
+      <img src="/assets/stickers/star-3.png" alt="" className="fixed bottom-20 left-2 w-36 opacity-80 pointer-events-none z-0" style={{ transform: "rotate(-12deg)" }} />
+      <img src="/assets/stickers/tape-2.png" alt="" className="fixed top-1/4 left-1 w-24 opacity-70 pointer-events-none z-0" style={{ transform: "rotate(5deg)" }} />
+      <img src="/assets/stickers/circle.png" alt="" className="fixed bottom-1/3 right-3 w-20 opacity-75 pointer-events-none z-0" style={{ transform: "rotate(-8deg)" }} />
 
       <div className="content-container px-4 py-6">
         {/* 사진 선택 */}
@@ -320,7 +320,7 @@ function BatchContent() {
                     >
                       <option value="">월 선택</option>
                       {availableMonths(photo.id).map((m) => (
-                        <option key={m} value={m} selected={photo.month === m}>
+                        <option key={m} value={m}>
                           {MONTH_LABELS[m - 1]}
                         </option>
                       ))}

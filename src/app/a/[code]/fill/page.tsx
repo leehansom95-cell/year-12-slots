@@ -129,10 +129,13 @@ function FillFlow() {
           {/* 동의 */}
           {step === "consent" && (
             <div className="flex flex-col gap-5">
-              <h2 className="text-handwritten text-xl font-bold" style={{ color: "var(--ink)" }}>확인해주세요</h2>
+              <h2 className="text-handwritten text-xl font-bold" style={{ color: "var(--ink)" }}>이 사진으로 할까요?</h2>
               {photoPreview && <img src={photoPreview} alt="선택한 사진" className="w-full aspect-square object-cover rounded polaroid-card" />}
-              <button onClick={handleGenerate} className="btn-crayon btn-red w-full">사진 속 사람들에게 허락받았어요</button>
+              <button onClick={handleGenerate} className="btn-crayon btn-red w-full">이걸로 하기</button>
               <button onClick={() => setStep("photo")} className="btn-crayon btn-outline-ink w-full">다른 사진 고르기</button>
+              <p className="text-handwritten text-xs text-center" style={{ color: "var(--pencil-gray)" }}>
+                사진 속 사람들에게 동의를 받은 뒤 올려주세요
+              </p>
             </div>
           )}
 

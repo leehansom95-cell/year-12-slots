@@ -39,6 +39,7 @@ body {
   max-width: 430px;
   margin: 0 auto;
   position: relative;
+  z-index: 1;
 }
 
 /* ══════════════════════════════════════
