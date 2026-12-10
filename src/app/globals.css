@@ -156,8 +156,8 @@ body {
 .btn-crayon {
   font-family: var(--font-body);
   font-weight: 700;
-  font-size: 18px;
-  padding: 14px 24px;
+  font-size: 16px;
+  padding: 10px 20px;
   border-radius: 6px;
   border: 2px solid var(--ink);
   cursor: pointer;
