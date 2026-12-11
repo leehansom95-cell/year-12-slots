@@ -2,7 +2,9 @@
 
 import { useParams, useSearchParams, useRouter } from "next/navigation";
 import { useState, useEffect, Suspense } from "react";
-import { TITLE_PLACEHOLDERS, MAX_TITLE_LENGTH } from "@/types";
+import { TITLE_PLACEHOLDERS, MAX_TITLE_LENGTH, MAX_AUTHOR_LENGTH } from "@/types";
+import { getOwnerKey } from "@/lib/owner-key";
+import { getSavedAuthorName, saveAuthorName } from "@/lib/year-end";
 import { getDeviceId } from "@/lib/device-id";
 import { resizeImageForUpload, readErrorMessage, MAX_UPLOAD_BYTES } from "@/lib/resize-image";
 
@@ -27,6 +29,15 @@ function FillFlow() {
   const [error, setError] = useState("");
   const [retryCount, setRetryCount] = useState(0);
   const [placeholderIdx, setPlaceholderIdx] = useState(0);
+  const [authorName, setAuthorName] = useState("");
+  const [ownerKey, setOwnerKey] = useState<string | null>(null);
+
+  // 주인인지(이 기기에 관리 키가 있는지), 전에 쓴 이름이 있는지
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage는 마운트 후에만 읽을 수 있다
+    setOwnerKey(getOwnerKey(code));
+    setAuthorName(getSavedAuthorName());
+  }, [code]);
 
   // 플레이스홀더 돌아가며 보여주기
   useEffect(() => {
@@ -76,13 +87,24 @@ function FillFlow() {
 
   async function handleConfirm() {
     const deviceId = getDeviceId();
-    const res = await fetch(`/api/albums/${code}/slots/${month}`, {
+    const trimmedAuthor = ownerKey ? "" : authorName.trim();
+    const url = ownerKey
+      ? `/api/albums/${code}/slots/${month}?key=${ownerKey}`
+      : `/api/albums/${code}/slots/${month}`;
+    const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: title.trim() || null, imagePath: generatedImage, deviceId }),
+      body: JSON.stringify({
+        title: title.trim() || null,
+        imagePath: generatedImage,
+        deviceId,
+        authorName: trimmedAuthor || null,
+      }),
     });
     if (res.ok) {
-      router.push(`/a/${code}/done`);
+      saveAuthorName(trimmedAuthor);
+      // 주인은 바로 앨범으로, 친구는 완료 화면(→ 내 12칸 만들기)으로
+      router.push(ownerKey ? `/a/${code}` : `/a/${code}/done?m=${month}`);
     } else {
       setError(await readErrorMessage(res, "저장에 실패했어요"));
     }
@@ -178,6 +200,21 @@ function FillFlow() {
                   {title.length}/{MAX_TITLE_LENGTH}
                 </span>
               </div>
+
+              {!ownerKey && (
+                <>
+                  <h2 className="text-handwritten text-lg font-bold mt-1" style={{ color: "var(--ink)" }}>누가 그렸는지 남길까요?</h2>
+                  <div className="relative">
+                    <input type="text" value={authorName}
+                      onChange={(e) => setAuthorName(e.target.value.slice(0, MAX_AUTHOR_LENGTH))}
+                      placeholder="이름이나 별명 (안 써도 돼요)"
+                      className="input-handwritten" />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-handwritten text-xs" style={{ color: "var(--pencil-gray)" }}>
+                      {authorName.length}/{MAX_AUTHOR_LENGTH}
+                    </span>
+                  </div>
+                </>
+              )}
 
               {error && <p className="text-handwritten text-xs text-center" style={{ color: "var(--flannel-red)" }}>{error}</p>}
               <button onClick={handleConfirm} className="btn-crayon btn-red w-full">완료</button>

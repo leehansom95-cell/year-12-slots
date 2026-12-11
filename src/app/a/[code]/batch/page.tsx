@@ -231,8 +231,8 @@ function BatchContent() {
           prev.map((p) => (p.id === photo.id ? { ...p, status: "failed", error: msg } : p))
         );
         // 한도 걸리면 중단
-        if (msg.includes("예산") || msg.includes("한도") || msg.includes("budget")) {
-          setError("변환 한도에 도달했어요. 완성된 칸까지 저장했어요.");
+        if (msg.includes("예산") || msg.includes("한도") || msg.includes("다시 열려요") || msg.includes("budget")) {
+          setError(`${msg.replace(/[.]$/, "")}. 완성된 칸까지는 저장했어요.`);
           break;
         }
       }

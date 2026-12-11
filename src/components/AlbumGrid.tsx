@@ -17,6 +17,8 @@ interface AlbumGridProps {
   isOwner: boolean;
   onSlotClick: (month: number) => void;
   onPositionChange?: (month: number, x: number, y: number) => void;
+  /** 친구에게 부탁받은 달 (빈칸을 강조) */
+  highlightMonth?: number | null;
 }
 
 /* ── 위치 조정 모달 ── */
@@ -102,7 +104,7 @@ function PositionModal({
   );
 }
 
-export default function AlbumGrid({ slots, isOwner, onSlotClick, onPositionChange }: AlbumGridProps) {
+export default function AlbumGrid({ slots, isOwner, onSlotClick, onPositionChange, highlightMonth }: AlbumGridProps) {
   const slotMap = new Map(slots.map((s) => [s.month, s]));
   const [adjustingSlot, setAdjustingSlot] = useState<Slot | null>(null);
 
@@ -158,6 +160,11 @@ export default function AlbumGrid({ slots, isOwner, onSlotClick, onPositionChang
                     <p className="text-handwritten text-[11px] truncate" style={{ color: "var(--ink)" }}>
                       {slot.title ? `${MONTH_LABELS[month - 1]} · ${slot.title}` : MONTH_LABELS[month - 1]}
                     </p>
+                    {slot.author_name && (
+                      <p className="text-handwritten text-[10px] truncate leading-tight" style={{ color: "var(--pencil-gray)" }}>
+                        그린 사람 {slot.author_name}
+                      </p>
+                    )}
                   </div>
                 </div>
               ) : (
@@ -165,7 +172,8 @@ export default function AlbumGrid({ slots, isOwner, onSlotClick, onPositionChang
                 <div className="slot-empty aspect-square flex flex-col items-center justify-center gap-0.5"
                   style={{
                     opacity: isHidden && isOwner ? 0.4 : 1,
-                    borderColor: isReserved ? "var(--flannel-red)" : undefined,
+                    borderColor: isReserved || highlightMonth === month ? "var(--flannel-red)" : undefined,
+                    borderWidth: highlightMonth === month ? 3 : undefined,
                   }}
                 >
                   {isReserved ? (
@@ -177,6 +185,11 @@ export default function AlbumGrid({ slots, isOwner, onSlotClick, onPositionChang
                     <>
                       <span className="text-handwritten text-xs" style={{ color: "var(--pencil-gray)" }}>숨김</span>
                       <span className="text-handwritten text-[10px]" style={{ color: "var(--pencil-gray)" }}>{MONTH_LABELS[month - 1]}</span>
+                    </>
+                  ) : highlightMonth === month ? (
+                    <>
+                      <span className="text-handwritten text-sm font-bold" style={{ color: "var(--flannel-red)" }}>여기!</span>
+                      <span className="text-handwritten text-[10px]" style={{ color: "var(--flannel-red)" }}>{MONTH_LABELS[month - 1]}</span>
                     </>
                   ) : (
                     <>

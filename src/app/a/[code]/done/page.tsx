@@ -1,11 +1,12 @@
 "use client";
 
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import Link from "next/link";
 
 function DoneContent() {
   const { code } = useParams<{ code: string }>();
+  const month = Number(useSearchParams().get("m")) || null;
 
   return (
     <div className="min-h-dvh plaid-bg flex items-center justify-center">
@@ -20,19 +21,29 @@ function DoneContent() {
       <div className="content-container px-6 w-full">
         <div className="paper-surface stitched-border w-full px-6 py-8 text-center" style={{ borderRadius: "4px" }}>
           <img src="/assets/stickers/gift.png" alt="" className="w-32 mx-auto mb-4" />
-          <h1 className="title-handwritten text-2xl mb-2">채워줬어요!</h1>
+          <h1 className="title-handwritten text-2xl mb-2">
+            {month && month >= 1 && month <= 12 ? `${month}월 칸을 채워줬어요!` : "채워줬어요!"}
+          </h1>
           <p className="text-handwritten text-sm mb-8" style={{ color: "var(--pencil-gray)" }}>
             앨범에 예쁜 한 칸이 추가됐어요
           </p>
 
-          <div className="flex flex-col gap-3">
-            <Link href={`/a/${code}`} className="btn-crayon btn-green block text-center">
-              앨범 다시 보기
-            </Link>
-            <Link href="/" className="btn-crayon btn-red block text-center">
-              나도 내 앨범 만들기
+          {/* 채우러 온 친구가 다음 앨범 주인이 되도록 */}
+          <div className="mb-4 px-4 py-4 rounded" style={{ background: "var(--cream)", border: "2px dashed var(--pencil-gray)" }}>
+            <p className="text-handwritten text-lg font-bold mb-1" style={{ color: "var(--ink)" }}>
+              너의 12칸도 만들어 볼래요?
+            </p>
+            <p className="text-handwritten text-sm mb-4" style={{ color: "var(--pencil-gray)" }}>
+              이름만 쓰면 바로 시작해요. 올해가 끝나기 전에 친구들한테 채워 달라고 해 보세요
+            </p>
+            <Link href="/" className="btn-crayon btn-red block text-center text-lg">
+              내 12칸 만들기
             </Link>
           </div>
+
+          <Link href={`/a/${code}`} className="btn-crayon btn-outline-ink block text-center">
+            앨범 다시 보기
+          </Link>
         </div>
       </div>
     </div>

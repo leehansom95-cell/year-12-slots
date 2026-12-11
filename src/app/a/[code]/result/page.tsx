@@ -76,7 +76,8 @@ function ResultContent() {
     const labelTexts = slots.map((sl) => `${MONTH_LABELS[sl.month - 1]} · ${sl.title ?? ""}`);
     await preloadCanvasFont(fontFamily, [
       `${album.owner_name}의 ${album.year}`,
-      "올해의 12칸 — 올해의 추억을 손그림 앨범 한 장으로 …·",
+      "올해의 12칸 — 올해의 추억을 손그림 앨범 한 장으로 …· 완성! 그린 사람",
+      ...slots.map((sl) => sl.author_name ?? ""),
       siteHost,
       ...MONTH_LABELS,
       ...labelTexts,
@@ -114,14 +115,38 @@ function ResultContent() {
     ctx.fillText("올해의 12칸", W / 2, 190);
 
     // ── 12칸 그리드 ──
-    const gridTop = 240;
+    const filledForLayout = slots.filter((sl) => sl.status === "filled");
+    const hasAuthors = filledForLayout.some((sl) => !!sl.author_name);
+    const isComplete = filledForLayout.length >= 12;
+
+    // ── 12칸 완성 도장 ──
+    if (isComplete) {
+      ctx.save();
+      ctx.translate(W - 118, 122);
+      ctx.rotate(-12 * Math.PI / 180);
+      ctx.strokeStyle = "#B42A22";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 62, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = "#B42A22";
+      ctx.textAlign = "center";
+      ctx.font = `bold 32px ${fontFamily}`;
+      ctx.fillText("12칸", 0, -4);
+      ctx.font = `bold 28px ${fontFamily}`;
+      ctx.fillText("완성!", 0, 28);
+      ctx.restore();
+    }
+
+    const gridTop = 230;
     const gridPadding = 60;
     const cols = 3;
     const rows = 4;
     const gap = 20;
     const availW = W - gridPadding * 2;
     const cellW = (availW - gap * (cols - 1)) / cols;
-    const cellH = cellW + 40; // 폴라로이드 하단 여백
+    // 폴라로이드 하단 여백 (그린 사람 줄이 있으면 조금 더)
+    const cellH = cellW + (hasAuthors ? 62 : 40);
 
     const filledSlots = new Map(slots.filter(s => s.status === "filled").map(s => [s.month, s]));
 
@@ -190,7 +215,14 @@ function ResultContent() {
         ctx.font = `24px ${fontFamily}`;
         ctx.textAlign = "center";
         const label = slot.title ? `${MONTH_LABELS[m - 1]} · ${slot.title}` : MONTH_LABELS[m - 1];
-        ctx.fillText(fitText(ctx, label, cellW - 16), 0, cellH / 2 - 10);
+        if (slot.author_name) {
+          ctx.fillText(fitText(ctx, label, cellW - 16), 0, cellH / 2 - 34);
+          ctx.fillStyle = "#8C847C";
+          ctx.font = `20px ${fontFamily}`;
+          ctx.fillText(fitText(ctx, `그린 사람 ${slot.author_name}`, cellW - 16), 0, cellH / 2 - 9);
+        } else {
+          ctx.fillText(fitText(ctx, label, cellW - 16), 0, cellH / 2 - (hasAuthors ? 22 : 10));
+        }
       } else {
         // 빈칸
         ctx.setLineDash([6, 4]);
@@ -209,7 +241,7 @@ function ResultContent() {
     }
 
     // ── 하단 텍스트 ──
-    const bottomY = gridTop + rows * (cellH + gap) + 40;
+    const bottomY = gridTop + rows * (cellH + gap) + (hasAuthors ? 28 : 40);
     ctx.fillStyle = "#8C847C";
     ctx.font = `30px ${fontFamily}`;
     ctx.textAlign = "center";
@@ -218,7 +250,7 @@ function ResultContent() {
     // ── 사이트 주소 (저장본을 본 사람이 찾아올 수 있게) ──
     ctx.fillStyle = "#B42A22";
     ctx.font = `bold 34px ${fontFamily}`;
-    ctx.fillText(siteHost, W / 2, bottomY + 52);
+    ctx.fillText(siteHost, W / 2, bottomY + (hasAuthors ? 44 : 52));
 
     // ── 결과 URL 생성 ──
     const dataUrl = canvas.toDataURL("image/png");
@@ -263,7 +295,12 @@ function ResultContent() {
     <div className="min-h-dvh plaid-bg">
       <div className="content-container px-4 py-6">
         <div className="paper-surface stitched-border p-4 text-center" style={{ borderRadius: "4px" }}>
-          <p className="title-handwritten text-xl mb-4">결과물 저장</p>
+          <p className="title-handwritten text-xl mb-1">
+            {slots.filter((sl) => sl.status === "filled").length >= 12 ? "12칸 완성!" : "결과물 저장"}
+          </p>
+          <p className="text-handwritten text-xs mb-4" style={{ color: "var(--pencil-gray)" }}>
+            인스타 스토리 크기(9:16)로 저장돼요
+          </p>
 
           {generating ? (
             <div className="py-20">

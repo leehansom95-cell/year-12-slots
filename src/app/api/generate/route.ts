@@ -60,8 +60,9 @@ export async function POST(request: Request) {
   }
 
   // ── Budget checks ──
+  // 하루 한도는 UTC 자정(= 한국 시간 오전 9시)에 초기화된다
   const todayStart = new Date();
-  todayStart.setHours(0, 0, 0, 0);
+  todayStart.setUTCHours(0, 0, 0, 0);
 
   const { count: dailyCount } = await admin
     .from("generations")
@@ -71,7 +72,13 @@ export async function POST(request: Request) {
 
   if ((dailyCount ?? 0) * COST_PER_IMAGE >= DAILY_BUDGET) {
     return NextResponse.json(
-      { error: "오늘 그림 그리기가 마감됐어요. 내일 다시 와주세요" },
+      {
+        // 한국 시간 0~9시 사이면 '오늘', 그 뒤면 '내일' 오전 9시에 열린다
+        error: `오늘 그릴 수 있는 그림이 다 나갔어요. ${
+          (new Date().getUTCHours() + 9) % 24 < 9 ? "오늘" : "내일"
+        } 오전 9시에 다시 열려요`,
+        code: "daily_limit",
+      },
       { status: 429 }
     );
   }

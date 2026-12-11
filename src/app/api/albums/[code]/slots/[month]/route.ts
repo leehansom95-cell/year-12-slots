@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logEvent } from "@/lib/events";
+import { MAX_AUTHOR_LENGTH } from "@/types";
 
 type RouteParams = { params: Promise<{ code: string; month: string }> };
 
@@ -30,10 +31,11 @@ export async function POST(request: Request, { params }: RouteParams) {
   }
 
   const body = await request.json();
-  const { title, imagePath, deviceId } = body as {
+  const { title, imagePath, deviceId, authorName } = body as {
     title?: string;
     imagePath?: string;
     deviceId?: string;
+    authorName?: string;
   };
 
   if (!imagePath) {
@@ -72,34 +74,31 @@ export async function POST(request: Request, { params }: RouteParams) {
     updated_at: new Date().toISOString(),
   };
 
-  let slot;
-  let error;
+  // 그린 사람 이름 (친구만, 선택 입력)
+  const trimmedAuthor = !isOwner ? authorName?.trim().slice(0, MAX_AUTHOR_LENGTH) : "";
 
-  if (existingSlot) {
-    // Update existing reserved/hidden slot
-    const result = await admin
-      .from("slots")
-      .update(slotData)
-      .eq("id", existingSlot.id)
-      .select()
-      .single();
-    slot = result.data;
-    error = result.error;
-  } else {
+  async function save(withAuthor: boolean) {
+    const data = withAuthor && trimmedAuthor ? { ...slotData, author_name: trimmedAuthor } : slotData;
+    if (existingSlot) {
+      // Update existing reserved/hidden slot
+      return admin.from("slots").update(data).eq("id", existingSlot.id).select().single();
+    }
     // Create new slot directly
-    const result = await admin
+    return admin
       .from("slots")
-      .insert({
-        album_id: album.id,
-        month,
-        author_type: isOwner ? "owner" : "friend",
-        ...slotData,
-      })
+      .insert({ album_id: album!.id, month, author_type: isOwner ? "owner" : "friend", ...data })
       .select()
       .single();
-    slot = result.data;
-    error = result.error;
   }
+
+  let result = await save(true);
+  // author_name 컬럼(마이그레이션 007)이 아직 없으면 이름 없이 다시 저장
+  if (result.error && trimmedAuthor && /author_name/.test(result.error.message ?? "")) {
+    console.warn("author_name column missing — run supabase/migrations/007_author_name.sql");
+    result = await save(false);
+  }
+  const slot = result.data;
+  const error = result.error;
 
   if (error || !slot) {
     console.error("slot confirm error:", error);

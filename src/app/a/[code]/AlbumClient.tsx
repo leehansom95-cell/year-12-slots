@@ -1,10 +1,11 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useCallback, Suspense } from "react";
 import AlbumGrid from "@/components/AlbumGrid";
 import { getOwnerKey } from "@/lib/owner-key";
 import type { Album, Slot } from "@/types";
+import { yearEndCountdownLabel } from "@/lib/year-end";
 
 type ViewPhase = "cover" | "flipping" | "open";
 
@@ -13,6 +14,8 @@ const TAPE_VARIANTS = ["red", "green", "cream", "brown", "yellow"];
 function AlbumContent() {
   const { code } = useParams<{ code: string }>();
   const router = useRouter();
+  // 공유 링크에 담긴 "이 달 채워 줘" (예: /a/abcd1234?m=3)
+  const askedMonth = Number(useSearchParams().get("m")) || null;
   const [album, setAlbum] = useState<Album | null>(null);
   const [slots, setSlots] = useState<Slot[]>([]);
   const [loading, setLoading] = useState(true);
@@ -72,12 +75,23 @@ function AlbumContent() {
     }
   }
 
+  /** 아직 아무도 안 채운 달 (주인이 숨긴 달·누가 채우는 중인 달 제외) */
+  function emptyMonths(): number[] {
+    return Array.from({ length: 12 }, (_, i) => i + 1).filter(
+      (m) => !slots.some((s) => s.month === m)
+    );
+  }
+
   async function handleCopyLink() {
-    // 앨범 주소만 공유 (쿼리·해시 제외)
-    const url = `${window.location.origin}/a/${code}`;
-    const text = album
-      ? `${album.owner_name}의 ${album.year} 앨범에 한 칸 채워 줄래요? 사진 한 장이면 손그림으로 바뀌어요`
-      : "올해의 12칸에 한 칸 채워 줄래요?";
+    // 막연한 "채워 줘"보다 특정 달을 콕 집어 부탁한다
+    const askMonth = emptyMonths()[0];
+    const url = `${window.location.origin}/a/${code}${askMonth ? `?m=${askMonth}` : ""}`;
+    const countdown = album ? yearEndCountdownLabel(album.year) : null;
+    const text = !album
+      ? "올해의 12칸에 한 칸 채워 줄래요?"
+      : askMonth
+        ? `${album.owner_name}의 ${album.year} 앨범에 ${askMonth}월 칸이 비어 있어요. 사진 한 장 골라서 채워 줄래요?${countdown ? ` (${countdown})` : ""}`
+        : `${album.owner_name}의 ${album.year} 앨범 12칸이 다 채워졌어요. 구경하러 와요!`;
 
     // 폰에서는 공유 시트(카톡·인스타 등)를 바로 띄운다
     if (typeof navigator.share === "function") {
@@ -137,6 +151,13 @@ function AlbumContent() {
   }
 
   const filledCount = slots.filter((s) => s.status === "filled").length;
+  const countdown = yearEndCountdownLabel(album.year);
+  // 친구가 채울 달: 링크로 부탁받은 달이 비어 있으면 그 달, 아니면 첫 빈 달
+  const friendEmpty = Array.from({ length: 12 }, (_, i) => i + 1).filter(
+    (m) => !slots.some((s) => s.month === m && s.status === "filled")
+  );
+  const friendTarget =
+    askedMonth && friendEmpty.includes(askedMonth) ? askedMonth : friendEmpty[0] ?? null;
 
   /* ═══ 닫힌 표지 ═══ */
   if (phase === "cover" || phase === "flipping") {
@@ -203,11 +224,43 @@ function AlbumContent() {
           <div className="mt-1">
             <span className="speech-bubble">{filledCount}/12</span>
           </div>
+          {countdown && filledCount < 12 && (
+            <p className="text-handwritten text-sm mt-1" style={{ color: "var(--paper)" }}>
+              {countdown}
+            </p>
+          )}
         </div>
+
+        {/* 12칸 완성 */}
+        {filledCount >= 12 && (
+          <div className="mx-4 mb-3 paper-surface stitched-border px-5 py-4 text-center" style={{ borderRadius: "4px" }}>
+            <p className="title-handwritten text-xl">12칸 완성!</p>
+            {isOwner ? (
+              <>
+                <p className="text-handwritten text-sm mt-1 mb-3" style={{ color: "var(--pencil-gray)" }}>
+                  인스타 스토리 크기로 한 장에 담아 드려요
+                </p>
+                <button onClick={() => router.push(`/a/${code}/result`)} className="btn-crayon btn-red w-full">
+                  스토리용 이미지 받기
+                </button>
+              </>
+            ) : (
+              <p className="text-handwritten text-sm mt-1" style={{ color: "var(--pencil-gray)" }}>
+                친구들이 함께 채운 올해예요
+              </p>
+            )}
+          </div>
+        )}
 
         {/* 내지 — 12칸 그리드 */}
         <div className="mx-4 paper-surface stitched-border p-4" style={{ borderRadius: "4px" }}>
-          <AlbumGrid slots={slots} isOwner={isOwner} onSlotClick={handleSlotClick} onPositionChange={handlePositionChange} />
+          <AlbumGrid
+            slots={slots}
+            isOwner={isOwner}
+            onSlotClick={handleSlotClick}
+            onPositionChange={handlePositionChange}
+            highlightMonth={!isOwner ? friendTarget : null}
+          />
         </div>
       </div>
 
@@ -227,16 +280,18 @@ function AlbumContent() {
               )}
             </>
           ) : (
-            <button
-              onClick={() => {
-                const emptyMonth = Array.from({ length: 12 }, (_, i) => i + 1)
-                  .find((m) => !slots.some((s) => s.month === m && s.status !== "hidden"));
-                if (emptyMonth) router.push(`/a/${code}/fill?m=${emptyMonth}`);
-              }}
-              className="btn-crayon btn-red flex-1 text-base"
-            >
-              칸 채워주기
-            </button>
+            friendTarget ? (
+              <button
+                onClick={() => router.push(`/a/${code}/fill?m=${friendTarget}`)}
+                className="btn-crayon btn-red flex-1 text-base"
+              >
+                {friendTarget}월 칸 채워주기
+              </button>
+            ) : (
+              <button onClick={() => router.push("/")} className="btn-crayon btn-red flex-1 text-base">
+                나도 내 12칸 만들기
+              </button>
+            )
           )}
         </div>
       </div>

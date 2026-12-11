@@ -91,7 +91,7 @@ export default async function Image({ params }: { params: Promise<{ code: string
             transform: "rotate(-2deg)",
           }}
         >
-          <div style={{ display: "flex", fontSize: 30, color: COLORS.gray }}>올해의 12칸</div>
+          {summary && <div style={{ display: "flex", fontSize: 30, color: COLORS.gray }}>올해의 12칸</div>}
           <div
             style={{
               display: "flex",

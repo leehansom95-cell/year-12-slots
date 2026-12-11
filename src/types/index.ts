@@ -17,6 +17,8 @@ export interface Slot {
   author_type: AuthorType;
   title: string | null;
   tag: string | null;
+  /** 그린 사람 이름 (친구가 선택 입력, 마이그레이션 007 이전 데이터는 없음) */
+  author_name?: string | null;
   image_path: string | null;
   image_pos_x: number;
   image_pos_y: number;
@@ -47,6 +49,7 @@ export const TITLE_PLACEHOLDERS = [
 
 export const MAX_NAME_LENGTH = 8;
 export const MAX_TITLE_LENGTH = 16;
+export const MAX_AUTHOR_LENGTH = 8;
 export const RESERVATION_MINUTES = 10;
 export const MAX_RETRIES = 1;
 
