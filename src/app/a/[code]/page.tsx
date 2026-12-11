@@ -176,7 +176,9 @@ function AlbumContent() {
               <button onClick={handleCopyLink} className="btn-crayon btn-green text-sm whitespace-nowrap">
                 {copied ? "복사됨!" : "공유하기"}
               </button>
-              <button onClick={() => router.push(`/a/${code}/result`)} className="btn-crayon btn-outline-ink text-sm whitespace-nowrap">저장하기</button>
+              {filledCount >= 1 && (
+                <button onClick={() => router.push(`/a/${code}/result`)} className="btn-crayon btn-red text-sm whitespace-nowrap">저장하기</button>
+              )}
             </>
           ) : (
             <button
