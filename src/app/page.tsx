@@ -55,17 +55,27 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-dvh plaid-bg flex flex-col items-center justify-center px-6 py-10 relative overflow-hidden">
-      {/* 장식 — 가장자리에 흩뿌림 */}
-      <img src="/assets/stickers/star-1.png" alt="" className="absolute top-6 left-3 w-36 opacity-90 pointer-events-none" style={{ transform: "rotate(-12deg)" }} />
-      <img src="/assets/stickers/star-2.png" alt="" className="absolute top-12 right-6 w-20 opacity-85 pointer-events-none" style={{ transform: "rotate(18deg)" }} />
-      <img src="/assets/stickers/circle.png" alt="" className="absolute top-1/4 left-1 w-32 opacity-70 pointer-events-none" style={{ transform: "rotate(5deg)" }} />
-      <img src="/assets/stickers/gift.png" alt="" className="absolute bottom-20 left-3 w-20 opacity-85 pointer-events-none" style={{ transform: "rotate(-6deg)" }} />
-      <img src="/assets/stickers/star-3.png" alt="" className="absolute bottom-24 right-3 w-36 opacity-80 pointer-events-none" style={{ transform: "rotate(15deg)" }} />
-      <img src="/assets/stickers/tape-1.png" alt="" className="absolute top-1/3 right-0 w-28 opacity-75 pointer-events-none" style={{ transform: "rotate(-3deg)" }} />
-      <img src="/assets/stickers/tape-2.png" alt="" className="absolute bottom-1/3 left-1 w-24 opacity-70 pointer-events-none" style={{ transform: "rotate(7deg)" }} />
-      <img src="/assets/stickers/tape-3.png" alt="" className="absolute top-2/3 right-2 w-32 opacity-65 pointer-events-none" style={{ transform: "rotate(-5deg)" }} />
-      <img src="/assets/stickers/star-1.png" alt="" className="absolute bottom-40 right-6 w-20 opacity-75 pointer-events-none" style={{ transform: "rotate(25deg)" }} />
-      <img src="/assets/stickers/circle.png" alt="" className="absolute top-16 right-2 w-20 opacity-60 pointer-events-none" style={{ transform: "rotate(-10deg)" }} />
+      {/* 장식 — 모바일+PC 양쪽 고려 */}
+      {/* 좌측 */}
+      <img src="/assets/stickers/star-1.png" alt="" className="absolute top-6 left-[3%] w-36 opacity-90 pointer-events-none" style={{ transform: "rotate(-12deg)" }} />
+      <img src="/assets/stickers/circle.png" alt="" className="absolute top-1/4 left-[5%] w-32 opacity-70 pointer-events-none" style={{ transform: "rotate(5deg)" }} />
+      <img src="/assets/stickers/gift.png" alt="" className="absolute bottom-20 left-[8%] w-24 opacity-85 pointer-events-none" style={{ transform: "rotate(-6deg)" }} />
+      <img src="/assets/stickers/tape-2.png" alt="" className="absolute bottom-1/3 left-[4%] w-28 opacity-70 pointer-events-none" style={{ transform: "rotate(7deg)" }} />
+      <img src="/assets/stickers/star-2.png" alt="" className="absolute top-[45%] left-[15%] w-20 opacity-65 pointer-events-none" style={{ transform: "rotate(-20deg)" }} />
+      {/* 우측 */}
+      <img src="/assets/stickers/star-2.png" alt="" className="absolute top-12 right-[5%] w-24 opacity-85 pointer-events-none" style={{ transform: "rotate(18deg)" }} />
+      <img src="/assets/stickers/star-3.png" alt="" className="absolute bottom-24 right-[6%] w-36 opacity-80 pointer-events-none" style={{ transform: "rotate(15deg)" }} />
+      <img src="/assets/stickers/tape-1.png" alt="" className="absolute top-1/3 right-[4%] w-28 opacity-75 pointer-events-none" style={{ transform: "rotate(-3deg)" }} />
+      <img src="/assets/stickers/tape-3.png" alt="" className="absolute top-2/3 right-[8%] w-32 opacity-65 pointer-events-none" style={{ transform: "rotate(-5deg)" }} />
+      <img src="/assets/stickers/circle.png" alt="" className="absolute top-16 right-[12%] w-20 opacity-60 pointer-events-none" style={{ transform: "rotate(-10deg)" }} />
+      {/* 중앙 흩뿌림 (PC에서 보임) */}
+      <img src="/assets/stickers/star-1.png" alt="" className="absolute bottom-40 right-[18%] w-20 opacity-75 pointer-events-none" style={{ transform: "rotate(25deg)" }} />
+      <img src="/assets/stickers/star-3.png" alt="" className="absolute top-[15%] left-[20%] w-28 opacity-55 pointer-events-none" style={{ transform: "rotate(-8deg)" }} />
+      <img src="/assets/stickers/gift.png" alt="" className="absolute top-[10%] right-[22%] w-20 opacity-60 pointer-events-none" style={{ transform: "rotate(12deg)" }} />
+      <img src="/assets/stickers/tape-1.png" alt="" className="absolute bottom-[15%] left-[18%] w-24 opacity-55 pointer-events-none" style={{ transform: "rotate(-10deg)" }} />
+      <img src="/assets/stickers/circle.png" alt="" className="absolute bottom-[20%] right-[20%] w-28 opacity-50 pointer-events-none" style={{ transform: "rotate(8deg)" }} />
+      <img src="/assets/stickers/star-2.png" alt="" className="absolute top-[60%] left-[25%] w-16 opacity-50 pointer-events-none" style={{ transform: "rotate(30deg)" }} />
+      <img src="/assets/stickers/tape-3.png" alt="" className="absolute top-[35%] right-[25%] w-20 opacity-45 pointer-events-none" style={{ transform: "rotate(-15deg)" }} />
 
       {/* ═══ Phase: 표지 → 펼침 → 입력 (같은 wrapper) ═══ */}
       {(phase === "cover" || phase === "opening" || phase === "input") && (

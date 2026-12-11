@@ -121,13 +121,17 @@ function AlbumContent() {
     return (
       <div className="min-h-dvh plaid-bg flex flex-col items-center justify-center px-6" onClick={handleSkip}>
         {/* 장식 */}
-        <img src="/assets/stickers/star-1.png" alt="" className="absolute top-6 left-4 w-28 opacity-85 pointer-events-none" style={{ transform: "rotate(-15deg)" }} />
-        <img src="/assets/stickers/star-3.png" alt="" className="absolute top-4 right-3 w-36 opacity-85 pointer-events-none" style={{ transform: "rotate(10deg)" }} />
-        <img src="/assets/stickers/tape-2.png" alt="" className="absolute top-1/4 right-2 w-24 opacity-75 pointer-events-none" style={{ transform: "rotate(-5deg)" }} />
-        <img src="/assets/stickers/circle.png" alt="" className="absolute bottom-1/3 left-3 w-32 opacity-70 pointer-events-none" style={{ transform: "rotate(8deg)" }} />
-        <img src="/assets/stickers/gift.png" alt="" className="absolute bottom-24 right-5 w-20 opacity-80 pointer-events-none" style={{ transform: "rotate(12deg)" }} />
-        <img src="/assets/stickers/star-2.png" alt="" className="absolute bottom-12 left-6 w-20 opacity-85 pointer-events-none" style={{ transform: "rotate(-8deg)" }} />
-        <img src="/assets/stickers/tape-3.png" alt="" className="absolute bottom-1/3 right-4 w-28 opacity-70 pointer-events-none" style={{ transform: "rotate(3deg)" }} />
+        <img src="/assets/stickers/star-1.png" alt="" className="absolute top-6 left-[3%] w-32 opacity-85 pointer-events-none" style={{ transform: "rotate(-15deg)" }} />
+        <img src="/assets/stickers/star-3.png" alt="" className="absolute top-4 right-[4%] w-36 opacity-85 pointer-events-none" style={{ transform: "rotate(10deg)" }} />
+        <img src="/assets/stickers/tape-2.png" alt="" className="absolute top-1/4 right-[6%] w-24 opacity-75 pointer-events-none" style={{ transform: "rotate(-5deg)" }} />
+        <img src="/assets/stickers/circle.png" alt="" className="absolute bottom-1/3 left-[5%] w-32 opacity-70 pointer-events-none" style={{ transform: "rotate(8deg)" }} />
+        <img src="/assets/stickers/gift.png" alt="" className="absolute bottom-24 right-[8%] w-24 opacity-80 pointer-events-none" style={{ transform: "rotate(12deg)" }} />
+        <img src="/assets/stickers/star-2.png" alt="" className="absolute bottom-12 left-[7%] w-24 opacity-85 pointer-events-none" style={{ transform: "rotate(-8deg)" }} />
+        <img src="/assets/stickers/tape-3.png" alt="" className="absolute bottom-1/3 right-[5%] w-28 opacity-70 pointer-events-none" style={{ transform: "rotate(3deg)" }} />
+        <img src="/assets/stickers/star-1.png" alt="" className="absolute top-[15%] left-[18%] w-20 opacity-55 pointer-events-none" style={{ transform: "rotate(20deg)" }} />
+        <img src="/assets/stickers/circle.png" alt="" className="absolute top-[20%] right-[20%] w-24 opacity-50 pointer-events-none" style={{ transform: "rotate(-12deg)" }} />
+        <img src="/assets/stickers/tape-1.png" alt="" className="absolute bottom-[20%] left-[15%] w-20 opacity-50 pointer-events-none" style={{ transform: "rotate(8deg)" }} />
+        <img src="/assets/stickers/gift.png" alt="" className="absolute bottom-[15%] right-[18%] w-20 opacity-55 pointer-events-none" style={{ transform: "rotate(-10deg)" }} />
 
         <button
           onClick={phase === "cover" ? handleCoverTap : undefined}
@@ -155,13 +159,18 @@ function AlbumContent() {
   return (
     <div className="min-h-dvh plaid-bg pb-24">
       {/* 장식 */}
-      <img src="/assets/stickers/star-1.png" alt="" className="fixed top-5 right-3 w-28 opacity-85 pointer-events-none z-0" style={{ transform: "rotate(12deg)" }} />
-      <img src="/assets/stickers/star-3.png" alt="" className="fixed bottom-28 left-1 w-36 opacity-80 pointer-events-none z-0" style={{ transform: "rotate(-10deg)" }} />
-      <img src="/assets/stickers/tape-1.png" alt="" className="fixed top-1/4 left-2 w-24 opacity-70 pointer-events-none z-0" style={{ transform: "rotate(-4deg)" }} />
-      <img src="/assets/stickers/circle.png" alt="" className="fixed top-1/3 right-1 w-20 opacity-75 pointer-events-none z-0" style={{ transform: "rotate(6deg)" }} />
-      <img src="/assets/stickers/star-2.png" alt="" className="fixed bottom-44 right-4 w-32 opacity-80 pointer-events-none z-0" style={{ transform: "rotate(-15deg)" }} />
-      <img src="/assets/stickers/gift.png" alt="" className="fixed top-12 left-3 w-20 opacity-80 pointer-events-none z-0" style={{ transform: "rotate(8deg)" }} />
-      <img src="/assets/stickers/tape-3.png" alt="" className="fixed bottom-1/3 left-4 w-28 opacity-65 pointer-events-none z-0" style={{ transform: "rotate(5deg)" }} />
+      <img src="/assets/stickers/star-1.png" alt="" className="fixed top-5 right-[4%] w-28 opacity-85 pointer-events-none z-0" style={{ transform: "rotate(12deg)" }} />
+      <img src="/assets/stickers/star-3.png" alt="" className="fixed bottom-28 left-[3%] w-36 opacity-80 pointer-events-none z-0" style={{ transform: "rotate(-10deg)" }} />
+      <img src="/assets/stickers/tape-1.png" alt="" className="fixed top-1/4 left-[4%] w-24 opacity-70 pointer-events-none z-0" style={{ transform: "rotate(-4deg)" }} />
+      <img src="/assets/stickers/circle.png" alt="" className="fixed top-1/3 right-[3%] w-24 opacity-75 pointer-events-none z-0" style={{ transform: "rotate(6deg)" }} />
+      <img src="/assets/stickers/star-2.png" alt="" className="fixed bottom-44 right-[6%] w-32 opacity-80 pointer-events-none z-0" style={{ transform: "rotate(-15deg)" }} />
+      <img src="/assets/stickers/gift.png" alt="" className="fixed top-12 left-[5%] w-24 opacity-80 pointer-events-none z-0" style={{ transform: "rotate(8deg)" }} />
+      <img src="/assets/stickers/tape-3.png" alt="" className="fixed bottom-1/3 left-[5%] w-28 opacity-65 pointer-events-none z-0" style={{ transform: "rotate(5deg)" }} />
+      <img src="/assets/stickers/star-1.png" alt="" className="fixed top-[12%] left-[16%] w-20 opacity-50 pointer-events-none z-0" style={{ transform: "rotate(22deg)" }} />
+      <img src="/assets/stickers/circle.png" alt="" className="fixed bottom-[25%] right-[18%] w-24 opacity-45 pointer-events-none z-0" style={{ transform: "rotate(-8deg)" }} />
+      <img src="/assets/stickers/tape-2.png" alt="" className="fixed top-[55%] right-[12%] w-20 opacity-50 pointer-events-none z-0" style={{ transform: "rotate(10deg)" }} />
+      <img src="/assets/stickers/gift.png" alt="" className="fixed bottom-[40%] left-[14%] w-20 opacity-45 pointer-events-none z-0" style={{ transform: "rotate(-15deg)" }} />
+      <img src="/assets/stickers/star-3.png" alt="" className="fixed top-[8%] right-[20%] w-16 opacity-40 pointer-events-none z-0" style={{ transform: "rotate(-5deg)" }} />
 
       <div className="content-container">
         {/* 헤더 */}
