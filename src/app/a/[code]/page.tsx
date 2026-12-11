@@ -36,10 +36,10 @@ function AlbumContent() {
     setIsOwner(data.isOwner);
     setLoading(false);
 
-    // 같은 기기 두 번째 방문이면 바로 펼침
+    // 주인이거나 재방문이면 바로 펼침
     const visitedKey = `y12_visited_${code}`;
     if (typeof window !== "undefined") {
-      if (sessionStorage.getItem(visitedKey)) {
+      if (data.isOwner || sessionStorage.getItem(visitedKey)) {
         setPhase("open");
       } else {
         sessionStorage.setItem(visitedKey, "1");
