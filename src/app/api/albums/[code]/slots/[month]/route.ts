@@ -121,11 +121,13 @@ export async function PATCH(request: Request, { params }: RouteParams) {
   const month = parseInt(monthStr, 10);
 
   const body = await request.json();
-  const { action, title, imagePath, deviceId } = body as {
+  const { action, title, imagePath, deviceId, imagePosX, imagePosY } = body as {
     action?: "hide" | "unhide";
     title?: string;
     imagePath?: string;
     deviceId?: string;
+    imagePosX?: number;
+    imagePosY?: number;
   };
 
   const { admin, album, isOwner } = await getAlbumAndAuth(code, request);
@@ -180,6 +182,8 @@ export async function PATCH(request: Request, { params }: RouteParams) {
   };
   if (title !== undefined) updates.title = title.trim();
   if (imagePath !== undefined) updates.image_path = imagePath;
+  if (imagePosX !== undefined) updates.image_pos_x = Math.max(0, Math.min(100, imagePosX));
+  if (imagePosY !== undefined) updates.image_pos_y = Math.max(0, Math.min(100, imagePosY));
 
   const { data: updated, error } = await admin
     .from("slots")

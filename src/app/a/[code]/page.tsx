@@ -57,6 +57,21 @@ function AlbumContent() {
     router.push(`/a/${code}/fill?m=${month}`);
   }
 
+  async function handlePositionChange(month: number, x: number, y: number) {
+    const ownerKey = getOwnerKey(code);
+    if (!ownerKey) return;
+    const res = await fetch(`/api/albums/${code}/slots/${month}?key=${ownerKey}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ imagePosX: x, imagePosY: y }),
+    });
+    if (res.ok) {
+      setSlots((prev) =>
+        prev.map((s) => s.month === month ? { ...s, image_pos_x: x, image_pos_y: y } : s)
+      );
+    }
+  }
+
   async function handleCopyLink() {
     await navigator.clipboard.writeText(window.location.href);
     setCopied(true);
@@ -161,7 +176,7 @@ function AlbumContent() {
 
         {/* 내지 — 12칸 그리드 */}
         <div className="mx-4 paper-surface stitched-border p-4" style={{ borderRadius: "4px" }}>
-          <AlbumGrid slots={slots} isOwner={isOwner} onSlotClick={handleSlotClick} />
+          <AlbumGrid slots={slots} isOwner={isOwner} onSlotClick={handleSlotClick} onPositionChange={handlePositionChange} />
         </div>
       </div>
 

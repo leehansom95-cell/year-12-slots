@@ -7,7 +7,7 @@ const STYLE_PROMPT = `Redraw this photo as a 4-year-old toddler's crayon scribbl
 
 CRITICAL RULES — do NOT break these:
 - People must be HUGE and fill most of the frame. Head is 1/3 of the whole body. Body is a big oval or rectangle shape.
-- Faces: big wobbly circle, two big dot eyes, a U-shaped smile. NO nose, NO eyebrows, NO eyelashes, NO detailed features.
+- Faces: big wobbly circle with EXPRESSIVE eyes and mouth. Eyes should show emotion — happy faces get curved arc eyes (like ^^ or upside-down U shapes), excited faces get big round open eyes, laughing faces get squeezed shut eyes. Mouth should match: big U-shaped smile, open laughing mouth, or gentle curve. Read the mood from the original photo and match it. NO nose, NO eyebrows, NO eyelashes, NO other detailed features.
 - SKIN COLOR: All faces and skin MUST be a natural light peach/beige tone (like a peach crayon). NEVER use red, pink, or flushed colors for skin. Think of the "peach" crayon in a Crayola box.
 - Arms are single thick lines sticking out sideways. Legs are two lines going down. Hands are just circles or nothing.
 - Hair is messy scribble lines on top of the head circle.

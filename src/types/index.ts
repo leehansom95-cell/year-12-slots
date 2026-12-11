@@ -18,6 +18,8 @@ export interface Slot {
   title: string | null;
   tag: string | null;
   image_path: string | null;
+  image_pos_x: number;
+  image_pos_y: number;
   status: SlotStatus;
   device_id: string | null;
   reserved_until: string | null;

@@ -129,9 +129,17 @@ function ResultContent() {
         ctx.lineWidth = 1.5;
         ctx.strokeRect(-cellW / 2, -cellH / 2, cellW, cellH);
 
-        // 이미지
+        // 이미지 (position 반영 crop)
         const imgSize = cellW - 12;
-        ctx.drawImage(img, -imgSize / 2, -cellH / 2 + 6, imgSize, imgSize);
+        const posX = (slot.image_pos_x ?? 50) / 100;
+        const posY = (slot.image_pos_y ?? 50) / 100;
+        const natW = img.naturalWidth;
+        const natH = img.naturalHeight;
+        const scale = Math.max(1, 1); // object-cover: crop to square
+        const cropSize = Math.min(natW, natH);
+        const sx = (natW - cropSize) * posX;
+        const sy = (natH - cropSize) * posY;
+        ctx.drawImage(img, sx, sy, cropSize, cropSize, -imgSize / 2, -cellH / 2 + 6, imgSize, imgSize);
 
         // 라벨
         ctx.fillStyle = "#2A221E";
