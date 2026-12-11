@@ -31,6 +31,15 @@ No text. No watermarks. Output a single square image.`;
 
 export const maxDuration = 60;
 
+/**
+ * 예산에 넣을 생성 기록: 완료된 것 + 지금 진행 중인 것.
+ * 함수가 시간 초과로 끊기면 기록이 pending으로 남는데, 그건 그림이 안 나온 거라 빼요.
+ */
+function countsTowardBudget() {
+  const stale = new Date(Date.now() - (maxDuration + 30) * 1000).toISOString();
+  return `status.eq.done,and(status.eq.pending,created_at.gte.${stale})`;
+}
+
 const COST_PER_IMAGE = parseInt(process.env.COST_PER_IMAGE_KRW ?? "50", 10);
 const DAILY_BUDGET = parseInt(process.env.DAILY_BUDGET_KRW ?? "5000", 10);
 const TOTAL_BUDGET = parseInt(process.env.TOTAL_BUDGET_KRW ?? "100000", 10);
@@ -68,7 +77,7 @@ export async function POST(request: Request) {
     .from("generations")
     .select("*", { count: "exact", head: true })
     .gte("created_at", todayStart.toISOString())
-    .in("status", ["done", "pending"]);
+    .or(countsTowardBudget());
 
   if ((dailyCount ?? 0) * COST_PER_IMAGE >= DAILY_BUDGET) {
     return NextResponse.json(
@@ -86,7 +95,7 @@ export async function POST(request: Request) {
   const { count: totalCount } = await admin
     .from("generations")
     .select("*", { count: "exact", head: true })
-    .in("status", ["done", "pending"]);
+    .or(countsTowardBudget());
 
   if ((totalCount ?? 0) * COST_PER_IMAGE >= TOTAL_BUDGET) {
     return NextResponse.json(
@@ -137,6 +146,8 @@ export async function POST(request: Request) {
       ],
       config: {
         responseModalities: ["IMAGE", "TEXT"],
+        // Vercel이 함수를 끊기 전에 먼저 멈춰서, 읽을 수 있는 오류로 답하고 기록을 failed로 남기기
+        abortSignal: AbortSignal.timeout((maxDuration - 8) * 1000),
       },
     });
 
@@ -191,9 +202,12 @@ export async function POST(request: Request) {
       .eq("id", generation.id);
 
     const isQuota = message.includes("429") || message.includes("quota") || message.includes("RESOURCE_EXHAUSTED");
+    const isTimeout = (err instanceof Error && (err.name === "AbortError" || err.name === "TimeoutError")) || message.toLowerCase().includes("abort");
     const userMessage = isQuota
-      ? "API 사용량이 초과됐어요. 잠시 후 다시 시도해주세요."
-      : "그림 생성에 실패했습니다. 다시 시도해주세요.";
+      ? "지금 그리는 사람이 많아요. 1분쯤 뒤에 다시 해 주세요"
+      : isTimeout
+        ? "그리는 데 시간이 너무 오래 걸렸어요. 다시 해 주세요"
+        : "그림으로 바꾸지 못했어요. 다시 해 주세요";
 
     return NextResponse.json(
       { error: userMessage },

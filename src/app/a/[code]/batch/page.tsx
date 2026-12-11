@@ -6,7 +6,7 @@ import { readTakenAt, formatTakenAt } from "@/lib/photo-date";
 import { MAX_TITLE_LENGTH, TITLE_PLACEHOLDERS } from "@/types";
 import { getDeviceId } from "@/lib/device-id";
 import { getOwnerKey } from "@/lib/owner-key";
-import { resizeImageForUpload, readErrorMessage, MAX_UPLOAD_BYTES } from "@/lib/resize-image";
+import { resizeImageForUpload, readErrorMessage, networkErrorMessage, MAX_UPLOAD_BYTES } from "@/lib/resize-image";
 import type { Slot } from "@/types";
 
 type BatchStep = "select" | "assign" | "converting" | "done";
@@ -40,7 +40,6 @@ function BatchContent() {
   const [filledMonths, setFilledMonths] = useState<Set<number>>(new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [convertingIdx, setConvertingIdx] = useState(-1);
   const [doneCount, setDoneCount] = useState(0);
   const [placeholderIdx, setPlaceholderIdx] = useState(0);
   const [preparing, setPreparing] = useState(false);
@@ -222,20 +221,20 @@ function BatchContent() {
   }
 
   // 확정 → 순차 변환
-  async function handleStartConvert() {
-    const validPhotos = photos.filter((p) => p.month !== null);
-    if (validPhotos.length === 0) return;
+  // 변환은 한 장씩 차례로 (동시에 보내면 서버 시간 초과·사용량 제한에 걸리기 쉬움)
+  async function runConvert(targets: PhotoEntry[], startCompleted: number) {
+    if (targets.length === 0) return;
 
     setStep("converting");
+    setError("");
     const deviceId = getDeviceId();
     const ownerKey = getOwnerKey(code);
-    let completed = 0;
+    let completed = startCompleted;
 
-    for (let i = 0; i < validPhotos.length; i++) {
-      const photo = validPhotos[i];
-      setConvertingIdx(i);
+    for (let i = 0; i < targets.length; i++) {
+      const photo = targets[i];
       setPhotos((prev) =>
-        prev.map((p) => (p.id === photo.id ? { ...p, status: "converting" } : p))
+        prev.map((p) => (p.id === photo.id ? { ...p, status: "converting", error: undefined } : p))
       );
 
       try {
@@ -247,7 +246,7 @@ function BatchContent() {
         formData.append("deviceId", deviceId);
         const genRes = await fetch("/api/generate", { method: "POST", body: formData });
         if (!genRes.ok) {
-          throw new Error(await readErrorMessage(genRes, "변환 실패"));
+          throw new Error(await readErrorMessage(genRes, "그림으로 바꾸지 못했어요"));
         }
         const genData = await genRes.json();
 
@@ -266,7 +265,7 @@ function BatchContent() {
         });
 
         if (!saveRes.ok) {
-          throw new Error(await readErrorMessage(saveRes, "저장 실패"));
+          throw new Error(await readErrorMessage(saveRes, "칸에 저장하지 못했어요"));
         }
 
         setPhotos((prev) =>
@@ -275,11 +274,11 @@ function BatchContent() {
         completed++;
         setDoneCount(completed);
       } catch (err) {
-        const msg = err instanceof Error ? err.message : "오류 발생";
+        const msg = networkErrorMessage(err) ?? (err instanceof Error ? err.message : "문제가 생겼어요");
         setPhotos((prev) =>
           prev.map((p) => (p.id === photo.id ? { ...p, status: "failed", error: msg } : p))
         );
-        // 한도 걸리면 중단
+        // 하루 한도에 걸리면 남은 사진은 보내지 않고 멈춤
         if (msg.includes("예산") || msg.includes("한도") || msg.includes("다시 열려요") || msg.includes("budget")) {
           setError(`${msg.replace(/[.]$/, "")}. 완성된 칸까지는 저장했어요.`);
           break;
@@ -290,7 +289,20 @@ function BatchContent() {
     setStep("done");
   }
 
+  async function handleStartConvert() {
+    const validPhotos = photos.filter((p) => p.month !== null);
+    setDoneCount(0);
+    await runConvert(validPhotos, 0);
+  }
+
+  // 실패한 칸만 다시 그리기
+  async function handleRetryFailed() {
+    const failed = photos.filter((p) => p.month !== null && p.status === "failed");
+    await runConvert(failed, doneCount);
+  }
+
   const readyCount = photos.filter((p) => p.month !== null).length;
+  const failedPhotos = photos.filter((p) => p.month !== null && p.status === "failed");
   const unassigned = photos.filter((p) => p.month === null).length;
 
   if (loading) {
@@ -558,7 +570,10 @@ function BatchContent() {
             </div>
 
             <p className="text-handwritten text-sm text-center mt-4" style={{ color: "var(--pencil-gray)" }}>
-              {convertingIdx + 1} / {photos.filter((p) => p.month !== null).length}
+              {doneCount}칸 완성 · 남은 사진 {photos.filter((p) => p.month !== null && (p.status === "pending" || p.status === "converting")).length}장
+            </p>
+            <p className="text-handwritten text-xs text-center mt-1" style={{ color: "var(--pencil-gray)" }}>
+              한 장씩 차례로 그려요. 화면을 켜 둔 채로 기다려 주세요.
             </p>
           </div>
         )}
@@ -577,16 +592,33 @@ function BatchContent() {
               </p>
             )}
 
-            {photos.some((p) => p.status === "failed") && (
-              <p className="text-handwritten text-sm mb-4" style={{ color: "var(--pencil-gray)" }}>
-                실패한 사진은 내일 다시 시도해보세요
-              </p>
+            {failedPhotos.length > 0 && (
+              <div className="text-left mb-4 p-3 rounded" style={{ border: "1.5px solid var(--flannel-red)", background: "var(--cream)" }}>
+                <p className="text-handwritten text-sm font-bold mb-1" style={{ color: "var(--ink)" }}>
+                  {failedPhotos.length}장은 못 그렸어요
+                </p>
+                <ul className="flex flex-col gap-0.5">
+                  {failedPhotos.map((p) => (
+                    <li key={p.id} className="text-handwritten text-xs" style={{ color: "var(--pencil-gray)" }}>
+                      {p.month ? MONTH_LABELS[p.month - 1] : ""}{p.title.trim() ? ` · ${p.title.trim()}` : ""}: {p.error ?? "문제가 생겼어요"}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
 
             <div className="flex flex-col gap-3 mt-4">
+              {failedPhotos.length > 0 && !error && (
+                <button
+                  onClick={handleRetryFailed}
+                  className="btn-crayon btn-red w-full text-base"
+                >
+                  못 그린 {failedPhotos.length}장 다시 그리기
+                </button>
+              )}
               <button
                 onClick={() => router.push(`/a/${code}`)}
-                className="btn-crayon btn-red w-full text-base"
+                className={`btn-crayon ${failedPhotos.length > 0 && !error ? "btn-outline-ink" : "btn-red"} w-full text-base`}
               >
                 앨범 보러 가기
               </button>

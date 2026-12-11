@@ -6,7 +6,7 @@ import { TITLE_PLACEHOLDERS, MAX_TITLE_LENGTH, MAX_AUTHOR_LENGTH } from "@/types
 import { getOwnerKey } from "@/lib/owner-key";
 import { getSavedAuthorName, saveAuthorName } from "@/lib/year-end";
 import { getDeviceId } from "@/lib/device-id";
-import { resizeImageForUpload, readErrorMessage, MAX_UPLOAD_BYTES } from "@/lib/resize-image";
+import { resizeImageForUpload, readErrorMessage, networkErrorMessage, MAX_UPLOAD_BYTES } from "@/lib/resize-image";
 import { readTakenAt, formatTakenAt } from "@/lib/photo-date";
 
 type Step = "photo" | "consent" | "generating" | "preview";
@@ -99,7 +99,7 @@ function FillFlow() {
       setGeneratedImage(data.imageUrl);
       setStep("preview");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "변환에 실패했어요");
+      setError(networkErrorMessage(err) ?? (err instanceof Error ? err.message : "변환에 실패했어요"));
       setStep("photo");
     }
   }

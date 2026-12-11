@@ -81,8 +81,17 @@ export async function readErrorMessage(res: Response, fallback: string): Promise
   if (res.status === 413) return "사진이 너무 커요. 다른 사진으로 해 주세요";
   try {
     const data = await res.json();
-    return typeof data?.error === "string" ? data.error : fallback;
+    if (typeof data?.error === "string") return data.error;
   } catch {
-    return fallback;
+    // JSON이 아닌 응답 (Vercel 시간 초과·서버 오류 페이지 등)
   }
+  if (res.status === 504) return "그리는 데 시간이 너무 오래 걸렸어요. 다시 해 주세요";
+  if (res.status >= 500) return "서버에 잠깐 문제가 생겼어요. 다시 해 주세요";
+  return fallback;
+}
+
+/** fetch가 응답 없이 실패했을 때(Safari "Load failed" 등) 읽을 수 있는 문구로 바꾸기 */
+export function networkErrorMessage(err: unknown): string | null {
+  if (err instanceof TypeError) return "인터넷 연결이 잠깐 끊겼어요. 다시 해 주세요";
+  return null;
 }
