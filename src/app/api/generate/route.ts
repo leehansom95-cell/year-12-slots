@@ -3,22 +3,29 @@ import { GoogleGenAI } from "@google/genai";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logEvent } from "@/lib/events";
 
-const STYLE_PROMPT = `Redraw this photo as a 4-year-old toddler's crayon scribble. This is NOT an illustration — it should look like a REAL child actually drew this.
+const STYLE_PROMPT = `Redraw this photo as a 4-year-old toddler's WAX CRAYON scribble on paper. NOT colored pencil, NOT illustration — WAX CRAYON only.
 
-CRITICAL RULES — do NOT break these:
-- People must be HUGE and fill most of the frame. Head is 1/3 of the whole body. Body is a big oval or rectangle shape.
-- Faces: big wobbly circle with EXPRESSIVE eyes and mouth. Eyes should show emotion — happy faces get curved arc eyes (like ^^ or upside-down U shapes), excited faces get big round open eyes, laughing faces get squeezed shut eyes. Mouth should match: big U-shaped smile, open laughing mouth, or gentle curve. Read the mood from the original photo and match it. NO nose, NO eyebrows, NO eyelashes, NO other detailed features.
-- SKIN COLOR: All faces and skin MUST be a natural light peach/beige tone (like a peach crayon). NEVER use red, pink, or flushed colors for skin. Think of the "peach" crayon in a Crayola box.
-- Arms are single thick lines sticking out sideways. Legs are two lines going down. Hands are just circles or nothing.
-- Hair is messy scribble lines on top of the head circle.
-- ALL coloring must use VERY THICK, HEAVY crayon strokes. You should see the crayon texture clearly — waxy, rough, overlapping scribbles. NOT smooth, NOT blended.
+WAX CRAYON TEXTURE IS THE #1 PRIORITY:
+- The medium is THICK WAX CRAYONS (like Crayola). Waxy, chunky, blunt-tipped.
+- Every stroke must look THICK (5-10mm wide), WAXY, and OPAQUE with visible wax buildup.
+- Strokes should be SHORT and CHOPPY — not long smooth lines. Crayons break and skip on paper.
+- You must see paper grain/tooth showing THROUGH the crayon — crayons never fully cover the paper.
+- Colors layer with visible WAXY OVERLAP where strokes cross. Wax on wax creates lighter, shinier patches.
+- Edges are ROUGH and BROKEN — crayons cannot make clean edges or fine details.
+- NO thin lines, NO fine hatching, NO smooth gradients. If it looks like colored pencil, you've failed.
+
+DRAWING STYLE — a 4-year-old child drew this:
+- People must be HUGE and fill most of the frame. Head is 1/3 of the whole body.
+- Faces: big wobbly circle with EXPRESSIVE eyes and mouth. Happy = curved arc eyes (^^ shape), excited = big round eyes, laughing = squeezed shut eyes. Big U-shaped smile or open laughing mouth. Read the mood from the original photo. NO nose, NO eyebrows, NO eyelashes.
+- SKIN COLOR: natural light peach/beige tone (the "peach" crayon). NEVER red or pink skin.
+- Arms are single thick lines sticking out. Legs are two lines going down.
+- Hair is messy scribble lines on top of the head.
 - Colors go OUTSIDE the lines. Nothing is neat.
-- The ENTIRE background must be filled with heavy crayon scribbles matching the dominant color from the original photo. Green room = green crayon background. NO white space.
-- Objects (guitar, table, etc) should be drawn crudely — simple shapes only. A guitar is just a big blob with lines.
-- MAXIMUM 3-4 colors total. Keep it simple like a child would.
-- The drawing should look like it took a child 2 minutes to make. If it looks like it took more than 5 minutes, it's TOO detailed.
+- The ENTIRE background filled with heavy crayon scribbles matching the original photo's dominant color. NO white space.
+- Objects drawn crudely — simple blob shapes only.
+- MAXIMUM 3-4 colors. The drawing should look like a child spent 2 minutes on it.
 
-FORBIDDEN: realistic proportions, thin lines, smooth coloring, detailed features, shading, gradients, artistic skill, red/pink skin.
+FORBIDDEN: colored pencil texture, thin lines, smooth blending, fine details, shading, gradients, realistic proportions, artistic skill, red/pink skin.
 
 No text. No watermarks. Output a single square image.`;
 
