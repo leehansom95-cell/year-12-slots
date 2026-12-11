@@ -12,6 +12,39 @@ const MONTH_LABELS = [
 
 const SLOT_ROTATIONS = [-1.2, 1.5, -0.8, 1.8, -1.5, 0.6, -2, 1.2, 0.4, -1.8, 1, -0.5];
 
+/**
+ * next/font는 폰트 이름을 해시된 이름(예: "__Gaegu_xxxx")으로 바꿔 등록한다.
+ * 그래서 캔버스에서 "Gaegu"라고 쓰면 폰트를 못 찾고 기본 폰트로 그려진다.
+ * 실제 등록된 이름은 CSS 변수 --font-gaegu에 들어 있으니 그걸 쓴다.
+ */
+function getHandwrittenFontFamily(): string {
+  const fromVar = getComputedStyle(document.documentElement).getPropertyValue("--font-gaegu").trim();
+  return `${fromVar ? fromVar + ", " : ""}Gaegu, cursive, sans-serif`;
+}
+
+/** 캔버스에 쓸 글자들의 폰트(한글 구간 포함)를 미리 받아 둔다. */
+async function preloadCanvasFont(family: string, texts: string[]) {
+  if (!("fonts" in document)) return;
+  const sample = texts.join("");
+  try {
+    await Promise.all([
+      document.fonts.load(`bold 64px ${family}`, sample),
+      document.fonts.load(`32px ${family}`, sample),
+    ]);
+    await document.fonts.ready;
+  } catch {
+    // 폰트를 못 받아도 기본 폰트로 그린다
+  }
+}
+
+/** 최대 폭을 넘으면 말줄임표로 자른다. */
+function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let t = text;
+  while (t.length > 1 && ctx.measureText(t + "…").width > maxWidth) t = t.slice(0, -1);
+  return t + "…";
+}
+
 function ResultContent() {
   const { code } = useParams<{ code: string }>();
   const [album, setAlbum] = useState<Album | null>(null);
@@ -38,6 +71,17 @@ function ResultContent() {
     if (!album || !canvasRef.current) return;
     setGenerating(true);
 
+    const fontFamily = getHandwrittenFontFamily();
+    const siteHost = window.location.host;
+    const labelTexts = slots.map((sl) => `${MONTH_LABELS[sl.month - 1]} · ${sl.title ?? ""}`);
+    await preloadCanvasFont(fontFamily, [
+      `${album.owner_name}의 ${album.year}`,
+      "올해의 12칸 — 올해의 추억을 손그림 앨범 한 장으로 …·",
+      siteHost,
+      ...MONTH_LABELS,
+      ...labelTexts,
+    ]);
+
     const canvas = canvasRef.current;
     const ctx = canvas.getContext("2d")!;
     const W = 1080;
@@ -61,12 +105,12 @@ function ResultContent() {
     // ── 타이틀 ──
     ctx.textAlign = "center";
     ctx.fillStyle = "#B42A22";
-    ctx.font = "bold 64px Gaegu, cursive, sans-serif";
+    ctx.font = `bold 64px ${fontFamily}`;
     ctx.fillText(`${album.owner_name}의 ${album.year}`, W / 2, 140);
 
     // ── 부제 ──
     ctx.fillStyle = "#8C847C";
-    ctx.font = "32px Gaegu, cursive, sans-serif";
+    ctx.font = `32px ${fontFamily}`;
     ctx.fillText("올해의 12칸", W / 2, 190);
 
     // ── 12칸 그리드 ──
@@ -143,10 +187,10 @@ function ResultContent() {
 
         // 라벨
         ctx.fillStyle = "#2A221E";
-        ctx.font = "22px Gaegu, cursive, sans-serif";
+        ctx.font = `24px ${fontFamily}`;
         ctx.textAlign = "center";
         const label = slot.title ? `${MONTH_LABELS[m - 1]} · ${slot.title}` : MONTH_LABELS[m - 1];
-        ctx.fillText(label, 0, cellH / 2 - 10);
+        ctx.fillText(fitText(ctx, label, cellW - 16), 0, cellH / 2 - 10);
       } else {
         // 빈칸
         ctx.setLineDash([6, 4]);
@@ -156,7 +200,7 @@ function ResultContent() {
         ctx.setLineDash([]);
 
         ctx.fillStyle = "#8C847C";
-        ctx.font = "24px Gaegu, cursive, sans-serif";
+        ctx.font = `26px ${fontFamily}`;
         ctx.textAlign = "center";
         ctx.fillText(MONTH_LABELS[m - 1], 0, 4);
       }
@@ -167,9 +211,14 @@ function ResultContent() {
     // ── 하단 텍스트 ──
     const bottomY = gridTop + rows * (cellH + gap) + 40;
     ctx.fillStyle = "#8C847C";
-    ctx.font = "28px Gaegu, cursive, sans-serif";
+    ctx.font = `30px ${fontFamily}`;
     ctx.textAlign = "center";
     ctx.fillText("올해의 12칸 — 올해의 추억을 손그림 앨범 한 장으로", W / 2, bottomY);
+
+    // ── 사이트 주소 (저장본을 본 사람이 찾아올 수 있게) ──
+    ctx.fillStyle = "#B42A22";
+    ctx.font = `bold 34px ${fontFamily}`;
+    ctx.fillText(siteHost, W / 2, bottomY + 52);
 
     // ── 결과 URL 생성 ──
     const dataUrl = canvas.toDataURL("image/png");

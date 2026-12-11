@@ -4,6 +4,7 @@ import { useParams, useSearchParams, useRouter } from "next/navigation";
 import { useState, useEffect, Suspense } from "react";
 import { TITLE_PLACEHOLDERS, MAX_TITLE_LENGTH } from "@/types";
 import { getDeviceId } from "@/lib/device-id";
+import { resizeImageForUpload, readErrorMessage, MAX_UPLOAD_BYTES } from "@/lib/resize-image";
 
 type Step = "photo" | "consent" | "generating" | "preview";
 
@@ -35,12 +36,16 @@ function FillFlow() {
     return () => clearInterval(timer);
   }, []);
 
-  function handlePhotoSelect(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 10 * 1024 * 1024) { setError("10MB 이하의 사진만 올릴 수 있어요"); return; }
-    if (!file.type.startsWith("image/")) { setError("이미지 파일만 올릴 수 있어요"); return; }
+  async function handlePhotoSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const original = e.target.files?.[0];
+    e.target.value = "";
+    if (!original) return;
+    if (!original.type.startsWith("image/")) { setError("이미지 파일만 올릴 수 있어요"); return; }
+    if (original.size > 30 * 1024 * 1024) { setError("30MB 이하의 사진만 올릴 수 있어요"); return; }
     setError("");
+    // 업로드 전에 1600px JPEG로 줄인다 (Vercel 요청 크기 한도 대응)
+    const file = await resizeImageForUpload(original);
+    if (file.size > MAX_UPLOAD_BYTES) { setError("사진이 너무 커요. 다른 사진으로 해 주세요"); return; }
     setPhoto(file);
     setPhotoPreview(URL.createObjectURL(file));
     setStep("consent");
@@ -58,8 +63,7 @@ function FillFlow() {
       formData.append("deviceId", getDeviceId());
       const res = await fetch("/api/generate", { method: "POST", body: formData });
       if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "변환에 실패했어요");
+        throw new Error(await readErrorMessage(res, "변환에 실패했어요"));
       }
       const data = await res.json();
       setGeneratedImage(data.imageUrl);
@@ -80,8 +84,7 @@ function FillFlow() {
     if (res.ok) {
       router.push(`/a/${code}/done`);
     } else {
-      const data = await res.json();
-      setError(data.error || "저장에 실패했어요");
+      setError(await readErrorMessage(res, "저장에 실패했어요"));
     }
   }
 

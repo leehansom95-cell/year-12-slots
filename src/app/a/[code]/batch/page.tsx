@@ -6,6 +6,7 @@ import exifr from "exifr";
 import { MAX_TITLE_LENGTH, TITLE_PLACEHOLDERS } from "@/types";
 import { getDeviceId } from "@/lib/device-id";
 import { getOwnerKey } from "@/lib/owner-key";
+import { resizeImageForUpload, readErrorMessage, MAX_UPLOAD_BYTES } from "@/lib/resize-image";
 import type { Slot } from "@/types";
 
 type BatchStep = "select" | "assign" | "converting" | "done";
@@ -38,6 +39,7 @@ function BatchContent() {
   const [convertingIdx, setConvertingIdx] = useState(-1);
   const [doneCount, setDoneCount] = useState(0);
   const [placeholderIdx, setPlaceholderIdx] = useState(0);
+  const [preparing, setPreparing] = useState(false);
 
   // 플레이스홀더 돌아가기
   useEffect(() => {
@@ -82,6 +84,7 @@ function BatchContent() {
   async function handleFilesSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const files = e.target.files;
     if (!files || files.length === 0) return;
+    setPreparing(true);
 
     const maxCount = Math.min(files.length, 12, emptyMonths.length);
     const entries: PhotoEntry[] = [];
@@ -89,10 +92,13 @@ function BatchContent() {
 
     for (let i = 0; i < maxCount; i++) {
       const file = files[i];
-      if (file.size > 10 * 1024 * 1024) continue;
+      if (file.size > 30 * 1024 * 1024) continue;
       if (!file.type.startsWith("image/")) continue;
 
+      // EXIF는 원본에서 읽고, 업로드용으로는 줄인 사진을 쓴다
       const exifMonth = await readExifMonth(file);
+      const resized = await resizeImageForUpload(file);
+      if (resized.size > MAX_UPLOAD_BYTES) continue;
 
       // 자동 배정: EXIF 월이 빈 달이고 아직 안 쓰인 경우
       let assignedMonth: number | null = null;
@@ -103,8 +109,8 @@ function BatchContent() {
 
       entries.push({
         id: `${Date.now()}-${i}`,
-        file,
-        preview: URL.createObjectURL(file),
+        file: resized,
+        preview: URL.createObjectURL(resized),
         month: assignedMonth,
         title: "",
         status: "pending",
@@ -112,6 +118,7 @@ function BatchContent() {
     }
 
     setPhotos(entries);
+    setPreparing(false);
     setStep("assign");
   }
 
@@ -191,8 +198,7 @@ function BatchContent() {
         formData.append("deviceId", deviceId);
         const genRes = await fetch("/api/generate", { method: "POST", body: formData });
         if (!genRes.ok) {
-          const data = await genRes.json();
-          throw new Error(data.error || "변환 실패");
+          throw new Error(await readErrorMessage(genRes, "변환 실패"));
         }
         const genData = await genRes.json();
 
@@ -211,8 +217,7 @@ function BatchContent() {
         });
 
         if (!saveRes.ok) {
-          const data = await saveRes.json();
-          throw new Error(data.error || "저장 실패");
+          throw new Error(await readErrorMessage(saveRes, "저장 실패"));
         }
 
         setPhotos((prev) =>
@@ -273,11 +278,14 @@ function BatchContent() {
             <label className="flex flex-col items-center justify-center py-16 rounded cursor-pointer"
               style={{ border: "2.5px dashed var(--pencil-gray)", background: "var(--cream)" }}>
               <img src="/assets/stickers/gift.png" alt="" className="w-20 mb-3 opacity-80" />
-              <span className="text-handwritten text-base" style={{ color: "var(--pencil-gray)" }}>눌러서 사진 선택</span>
+              <span className="text-handwritten text-base" style={{ color: "var(--pencil-gray)" }}>
+                {preparing ? "사진 준비하는 중..." : "눌러서 사진 선택"}
+              </span>
               <input
                 type="file"
                 accept="image/*"
                 multiple
+                disabled={preparing}
                 onChange={handleFilesSelect}
                 className="hidden"
               />
