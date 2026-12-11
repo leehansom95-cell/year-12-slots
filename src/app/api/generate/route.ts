@@ -8,6 +8,7 @@ const STYLE_PROMPT = `Redraw this photo as a 4-year-old toddler's crayon scribbl
 CRITICAL RULES — do NOT break these:
 - People must be HUGE and fill most of the frame. Head is 1/3 of the whole body. Body is a big oval or rectangle shape.
 - Faces: big wobbly circle, two big dot eyes, a U-shaped smile. NO nose, NO eyebrows, NO eyelashes, NO detailed features.
+- SKIN COLOR: All faces and skin MUST be a natural light peach/beige tone (like a peach crayon). NEVER use red, pink, or flushed colors for skin. Think of the "peach" crayon in a Crayola box.
 - Arms are single thick lines sticking out sideways. Legs are two lines going down. Hands are just circles or nothing.
 - Hair is messy scribble lines on top of the head circle.
 - ALL coloring must use VERY THICK, HEAVY crayon strokes. You should see the crayon texture clearly — waxy, rough, overlapping scribbles. NOT smooth, NOT blended.
@@ -17,9 +18,11 @@ CRITICAL RULES — do NOT break these:
 - MAXIMUM 3-4 colors total. Keep it simple like a child would.
 - The drawing should look like it took a child 2 minutes to make. If it looks like it took more than 5 minutes, it's TOO detailed.
 
-FORBIDDEN: realistic proportions, thin lines, smooth coloring, detailed features, shading, gradients, artistic skill.
+FORBIDDEN: realistic proportions, thin lines, smooth coloring, detailed features, shading, gradients, artistic skill, red/pink skin.
 
 No text. No watermarks. Output a single square image.`;
+
+export const maxDuration = 60;
 
 const COST_PER_IMAGE = parseInt(process.env.COST_PER_IMAGE_KRW ?? "50", 10);
 const DAILY_BUDGET = parseInt(process.env.DAILY_BUDGET_KRW ?? "5000", 10);
