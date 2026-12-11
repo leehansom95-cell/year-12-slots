@@ -46,6 +46,7 @@ function BatchContent() {
   const [preparing, setPreparing] = useState(false);
   const [albumYear, setAlbumYear] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
+  const [confirmReset, setConfirmReset] = useState(false);
 
   // 플레이스홀더 돌아가기
   useEffect(() => {
@@ -440,11 +441,13 @@ function BatchContent() {
               ))}
             </div>
 
-            {/* 사진 더 고르기 */}
-            {photos.length < emptyMonths.length && (
-              <label className="flex items-center justify-center mt-4 py-3 rounded cursor-pointer text-handwritten text-sm"
-                style={{ border: "2px dashed var(--pencil-gray)", color: "var(--pencil-gray)" }}>
-                {preparing ? "사진 준비하는 중..." : `+ 사진 더 고르기 (${emptyMonths.length - photos.length}장 더 가능)`}
+            {/* 사진 추가: 지금 고른 사진과 입력은 그대로 두고 더 넣기 */}
+            {photos.length < emptyMonths.length ? (
+              <label
+                className="btn-crayon btn-outline-ink w-full mt-4 text-base flex items-center justify-center cursor-pointer"
+                style={preparing ? { opacity: 0.6 } : undefined}
+              >
+                {preparing ? "사진 준비하는 중..." : `+ 사진 추가 (${emptyMonths.length - photos.length}장 더 넣을 수 있어요)`}
                 <input
                   type="file"
                   accept="image/*"
@@ -454,6 +457,10 @@ function BatchContent() {
                   onChange={(e) => handleFilesSelect(e, true)}
                 />
               </label>
+            ) : (
+              <p className="text-handwritten text-xs mt-4 text-center" style={{ color: "var(--pencil-gray)" }}>
+                빈 칸 {emptyMonths.length}개를 다 골랐어요. 다른 사진을 넣으려면 하나를 빼거나 바꿔 주세요.
+              </p>
             )}
 
             {unassigned > 0 && (
@@ -468,21 +475,50 @@ function BatchContent() {
               </p>
             )}
 
-            <div className="flex gap-3 mt-5">
+            <button
+              onClick={handleStartConvert}
+              disabled={readyCount === 0 || hasConflict()}
+              className="btn-crayon btn-red w-full mt-5 text-base"
+            >
+              {readyCount}장 변환 시작
+            </button>
+
+            {/* 처음부터 다시 고르기: 입력이 다 지워지니 한 번 더 묻기 */}
+            {confirmReset ? (
+              <div className="mt-4 p-3 rounded text-center" style={{ border: "1.5px solid var(--flannel-red)", background: "var(--cream)" }}>
+                <p className="text-handwritten text-sm mb-3" style={{ color: "var(--ink)" }}>
+                  고른 사진 {photos.length}장과 적은 제목이 모두 지워져요.
+                </p>
+                <div className="flex gap-3">
+                  <button
+                    onClick={() => setConfirmReset(false)}
+                    className="btn-crayon btn-outline-ink flex-1 text-sm"
+                  >
+                    그대로 두기
+                  </button>
+                  <button
+                    onClick={() => {
+                      photos.forEach((p) => URL.revokeObjectURL(p.preview));
+                      setPhotos([]);
+                      setNotice("");
+                      setConfirmReset(false);
+                      setStep("select");
+                    }}
+                    className="btn-crayon btn-red flex-1 text-sm"
+                  >
+                    지우고 다시 고르기
+                  </button>
+                </div>
+              </div>
+            ) : (
               <button
-                onClick={() => { setPhotos([]); setNotice(""); setStep("select"); }}
-                className="btn-crayon btn-outline-ink flex-1 text-base"
+                onClick={() => setConfirmReset(true)}
+                className="block mx-auto mt-4 text-handwritten text-xs"
+                style={{ color: "var(--pencil-gray)", textDecoration: "underline" }}
               >
-                다시 고르기
+                처음부터 다시 고르기
               </button>
-              <button
-                onClick={handleStartConvert}
-                disabled={readyCount === 0 || hasConflict()}
-                className="btn-crayon btn-red flex-1 text-base"
-              >
-                {readyCount}장 변환 시작
-              </button>
-            </div>
+            )}
           </div>
         )}
 
