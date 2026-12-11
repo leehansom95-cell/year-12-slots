@@ -7,6 +7,7 @@ import { getOwnerKey } from "@/lib/owner-key";
 import { getSavedAuthorName, saveAuthorName } from "@/lib/year-end";
 import { getDeviceId } from "@/lib/device-id";
 import { resizeImageForUpload, readErrorMessage, MAX_UPLOAD_BYTES } from "@/lib/resize-image";
+import { readTakenAt, formatTakenAt } from "@/lib/photo-date";
 
 type Step = "photo" | "consent" | "generating" | "preview";
 
@@ -30,6 +31,9 @@ function FillFlow() {
   const [retryCount, setRetryCount] = useState(0);
   const [placeholderIdx, setPlaceholderIdx] = useState(0);
   const [authorName, setAuthorName] = useState("");
+  const [takenAt, setTakenAt] = useState<Date | null>(null);
+  const [filledMonths, setFilledMonths] = useState<Set<number>>(new Set());
+  const [albumYear, setAlbumYear] = useState<number | null>(null);
   const [ownerKey, setOwnerKey] = useState<string | null>(null);
 
   // 주인인지(이 기기에 관리 키가 있는지), 전에 쓴 이름이 있는지
@@ -37,6 +41,19 @@ function FillFlow() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage는 마운트 후에만 읽을 수 있다
     setOwnerKey(getOwnerKey(code));
     setAuthorName(getSavedAuthorName());
+  }, [code]);
+
+  // 이미 채워진 달 (촬영 달로 옮기자고 제안할 때 확인용)
+  useEffect(() => {
+    fetch(`/api/albums/${code}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data) return;
+        setAlbumYear(data.album?.year ?? null);
+        setFilledMonths(new Set((data.slots as { month: number; status: string }[])
+          .filter((sl) => sl.status === "filled").map((sl) => sl.month)));
+      })
+      .catch(() => {});
   }, [code]);
 
   // 플레이스홀더 돌아가며 보여주기
@@ -54,6 +71,8 @@ function FillFlow() {
     if (!original.type.startsWith("image/")) { setError("이미지 파일만 올릴 수 있어요"); return; }
     if (original.size > 30 * 1024 * 1024) { setError("30MB 이하의 사진만 올릴 수 있어요"); return; }
     setError("");
+    // 촬영 날짜는 줄이기 전에 원본에서 읽는다 (줄이면 위치·날짜 정보가 지워짐)
+    setTakenAt(await readTakenAt(original));
     // 업로드 전에 1600px JPEG로 줄인다 (Vercel 요청 크기 한도 대응)
     const file = await resizeImageForUpload(original);
     if (file.size > MAX_UPLOAD_BYTES) { setError("사진이 너무 커요. 다른 사진으로 해 주세요"); return; }
@@ -154,8 +173,36 @@ function FillFlow() {
           {/* 동의 */}
           {step === "consent" && (
             <div className="flex flex-col gap-5">
-              <h2 className="text-handwritten text-xl font-bold" style={{ color: "var(--ink)" }}>이 사진으로 할까요?</h2>
+              <h2 className="text-handwritten text-xl font-bold" style={{ color: "var(--ink)" }}>{MONTH_LABELS[month - 1]} 칸, 이 사진으로 할까요?</h2>
               {photoPreview && <img src={photoPreview} alt="선택한 사진" className="w-full aspect-square object-cover rounded polaroid-card" />}
+              {(() => {
+                if (!takenAt) {
+                  return (
+                    <p className="text-handwritten text-sm text-center -mt-2" style={{ color: "var(--pencil-gray)" }}>
+                      찍은 날짜가 없는 사진이에요. {MONTH_LABELS[month - 1]} 칸에 넣을게요
+                    </p>
+                  );
+                }
+                const takenMonth = takenAt.getMonth() + 1;
+                const canMove = takenMonth !== month && !filledMonths.has(takenMonth);
+                return (
+                  <div className="text-center -mt-2">
+                    <p className="text-handwritten text-sm" style={{ color: "var(--ink)" }}>
+                      {formatTakenAt(takenAt, albumYear ?? undefined)}
+                      {takenMonth === month ? ` · ${MONTH_LABELS[month - 1]} 칸에 딱 맞아요` : ""}
+                    </p>
+                    {canMove && (
+                      <button
+                        onClick={() => router.replace(`/a/${code}/fill?m=${takenMonth}`)}
+                        className="text-handwritten text-sm mt-1 underline"
+                        style={{ color: "var(--flannel-red)" }}
+                      >
+                        {MONTH_LABELS[month - 1]} 대신 {MONTH_LABELS[takenMonth - 1]} 칸에 넣기
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
               <button onClick={handleGenerate} className="btn-crayon btn-red w-full">이걸로 하기</button>
               <button onClick={() => setStep("photo")} className="btn-crayon btn-outline-ink w-full">다른 사진 고르기</button>
               <p className="text-handwritten text-xs text-center" style={{ color: "var(--pencil-gray)" }}>

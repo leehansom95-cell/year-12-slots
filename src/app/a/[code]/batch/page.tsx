@@ -2,7 +2,7 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useState, useEffect, useCallback, Suspense } from "react";
-import exifr from "exifr";
+import { readTakenAt, formatTakenAt } from "@/lib/photo-date";
 import { MAX_TITLE_LENGTH, TITLE_PLACEHOLDERS } from "@/types";
 import { getDeviceId } from "@/lib/device-id";
 import { getOwnerKey } from "@/lib/owner-key";
@@ -16,6 +16,10 @@ interface PhotoEntry {
   file: File;
   preview: string;
   month: number | null; // null = 월 미정
+  /** 사진에 저장된 촬영 날짜 (없으면 null: 스크린샷 등) */
+  takenAt: Date | null;
+  /** 촬영 날짜로 추천한 달이 이미 차 있었는지 */
+  takenMonthFull: boolean;
   title: string;
   status: "pending" | "converting" | "done" | "failed";
   resultUrl?: string;
@@ -40,6 +44,8 @@ function BatchContent() {
   const [doneCount, setDoneCount] = useState(0);
   const [placeholderIdx, setPlaceholderIdx] = useState(0);
   const [preparing, setPreparing] = useState(false);
+  const [albumYear, setAlbumYear] = useState<number | null>(null);
+  const [notice, setNotice] = useState("");
 
   // 플레이스홀더 돌아가기
   useEffect(() => {
@@ -59,6 +65,7 @@ function BatchContent() {
       (data.slots as Slot[]).filter((s) => s.status === "filled").map((s) => s.month)
     );
     setFilledMonths(filled);
+    setAlbumYear(data.album?.year ?? null);
     setLoading(false);
   }, [code, router]);
 
@@ -66,60 +73,101 @@ function BatchContent() {
 
   const emptyMonths = Array.from({ length: 12 }, (_, i) => i + 1).filter((m) => !filledMonths.has(m));
 
-  // EXIF에서 촬영 날짜 읽기
-  async function readExifMonth(file: File): Promise<number | null> {
-    try {
-      const exif = await exifr.parse(file, { pick: ["DateTimeOriginal", "CreateDate", "ModifyDate"] });
-      const date = exif?.DateTimeOriginal ?? exif?.CreateDate ?? exif?.ModifyDate;
-      if (date instanceof Date) {
-        return date.getMonth() + 1; // 0-indexed → 1-indexed
-      }
-      return null;
-    } catch {
-      return null;
-    }
+  /** 사진 한 장 준비: 원본에서 촬영 날짜를 먼저 읽고(줄이면 지워짐), 업로드용으로 줄인다 */
+  async function preparePhoto(file: File, idx: number): Promise<PhotoEntry | null> {
+    if (file.size > 30 * 1024 * 1024) return null;
+    if (!file.type.startsWith("image/")) return null;
+    const takenAt = await readTakenAt(file);
+    const resized = await resizeImageForUpload(file);
+    if (resized.size > MAX_UPLOAD_BYTES) return null;
+    return {
+      id: `${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+      file: resized,
+      preview: URL.createObjectURL(resized),
+      month: null,
+      takenAt,
+      takenMonthFull: false,
+      title: "",
+      status: "pending",
+    };
   }
 
-  // 사진 선택
-  async function handleFilesSelect(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
+  /** 촬영 달이 비어 있고 다른 사진이 안 쓰고 있으면 그 달로 추천 배정 */
+  function recommendMonth(entry: PhotoEntry, used: Set<number>): PhotoEntry {
+    if (!entry.takenAt) return entry;
+    const m = entry.takenAt.getMonth() + 1;
+    if (emptyMonths.includes(m) && !used.has(m)) {
+      used.add(m);
+      return { ...entry, month: m, takenMonthFull: false };
+    }
+    return { ...entry, takenMonthFull: true };
+  }
+
+  /** 촬영 날짜 순(날짜 없는 사진은 뒤로) */
+  function byTakenAt(a: PhotoEntry, b: PhotoEntry) {
+    if (a.takenAt && b.takenAt) return a.takenAt.getTime() - b.takenAt.getTime();
+    if (a.takenAt) return -1;
+    if (b.takenAt) return 1;
+    return 0;
+  }
+
+  // 사진 선택 (처음 고르기 / 더 추가하기)
+  async function handleFilesSelect(e: React.ChangeEvent<HTMLInputElement>, append = false) {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    if (files.length === 0) return;
     setPreparing(true);
+    setNotice("");
 
-    const maxCount = Math.min(files.length, 12, emptyMonths.length);
-    const entries: PhotoEntry[] = [];
-    const usedMonths = new Set<number>();
+    const base = append ? photos : [];
+    const room = Math.max(0, emptyMonths.length - base.length);
+    const picked = files.slice(0, room);
 
-    for (let i = 0; i < maxCount; i++) {
-      const file = files[i];
-      if (file.size > 30 * 1024 * 1024) continue;
-      if (!file.type.startsWith("image/")) continue;
-
-      // EXIF는 원본에서 읽고, 업로드용으로는 줄인 사진을 쓴다
-      const exifMonth = await readExifMonth(file);
-      const resized = await resizeImageForUpload(file);
-      if (resized.size > MAX_UPLOAD_BYTES) continue;
-
-      // 자동 배정: EXIF 월이 빈 달이고 아직 안 쓰인 경우
-      let assignedMonth: number | null = null;
-      if (exifMonth && emptyMonths.includes(exifMonth) && !usedMonths.has(exifMonth)) {
-        assignedMonth = exifMonth;
-        usedMonths.add(exifMonth);
-      }
-
-      entries.push({
-        id: `${Date.now()}-${i}`,
-        file: resized,
-        preview: URL.createObjectURL(resized),
-        month: assignedMonth,
-        title: "",
-        status: "pending",
-      });
+    const prepared: PhotoEntry[] = [];
+    for (let i = 0; i < picked.length; i++) {
+      const entry = await preparePhoto(picked[i], base.length + i);
+      if (entry) prepared.push(entry);
     }
 
-    setPhotos(entries);
+    const used = new Set(base.map((p) => p.month).filter((m): m is number => m !== null));
+    const recommended = prepared.sort(byTakenAt).map((p) => recommendMonth(p, used));
+
+    const skipped = picked.length - prepared.length;
+    const overflow = files.length - picked.length;
+    const notes: string[] = [];
+    if (overflow > 0) notes.push(`빈 칸이 ${emptyMonths.length}개라 ${overflow}장은 빼고 담았어요.`);
+    if (skipped > 0) notes.push(`${skipped}장은 열 수 없는 파일이라 뺐어요.`);
+    setNotice(notes.join(" "));
+
+    setPhotos([...base, ...recommended]);
     setPreparing(false);
     setStep("assign");
+  }
+
+  // 사진 한 장 바꾸기 (월·제목은 유지하고, 월이 비어 있으면 새 사진 날짜로 추천)
+  async function handleReplacePhoto(id: string, e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const current = photos.find((p) => p.id === id);
+    if (!current) return;
+    setPreparing(true);
+    const entry = await preparePhoto(file, photos.length);
+    setPreparing(false);
+    if (!entry) {
+      setNotice("이 사진은 열 수 없어서 바꾸지 못했어요.");
+      return;
+    }
+    URL.revokeObjectURL(current.preview);
+    setPhotos((prev) => {
+      const used = new Set(
+        prev.filter((p) => p.id !== id).map((p) => p.month).filter((m): m is number => m !== null)
+      );
+      const next = current.month
+        ? { ...entry, month: current.month, title: current.title }
+        : { ...recommendMonth(entry, used), title: current.title };
+      return prev.map((p) => (p.id === id ? { ...next, id } : p));
+    });
   }
 
   // 월 변경
@@ -306,19 +354,38 @@ function BatchContent() {
             <h2 className="text-handwritten text-xl font-bold mb-1" style={{ color: "var(--ink)" }}>
               사진 {photos.length}장을 골랐어요
             </h2>
-            <p className="text-handwritten text-sm mb-5" style={{ color: "var(--pencil-gray)" }}>
-              촬영 날짜로 월을 맞췄어요. 바꿔도 돼요.
+            <p className="text-handwritten text-sm mb-3" style={{ color: "var(--pencil-gray)" }}>
+              찍은 날짜 순으로 모았고, 찍은 달로 칸을 추천했어요. 바꿔도 돼요.
             </p>
+            {notice && (
+              <p className="text-handwritten text-xs mb-3" style={{ color: "var(--flannel-red)" }}>{notice}</p>
+            )}
 
             <div className="flex flex-col gap-4">
               {photos.map((photo) => (
                 <div key={photo.id} className="flex gap-3 p-3 rounded" style={{ background: "var(--cream)", border: "1.5px solid var(--ink)" }}>
                   {/* 썸네일 */}
-                  <div className="w-20 h-20 rounded overflow-hidden flex-shrink-0" style={{ border: "1px solid var(--ink)" }}>
+                  <div className="w-24 h-24 rounded overflow-hidden flex-shrink-0" style={{ border: "1px solid var(--ink)" }}>
                     <img src={photo.preview} alt="" className="w-full h-full object-cover" />
                   </div>
 
                   <div className="flex-1 min-w-0 flex flex-col gap-2">
+                    {/* 촬영 날짜와 추천 이유 */}
+                    <div className="leading-tight">
+                      <p className="text-handwritten text-sm font-bold" style={{ color: "var(--ink)" }}>
+                        {photo.takenAt ? formatTakenAt(photo.takenAt, albumYear ?? undefined) : "찍은 날짜가 없는 사진"}
+                      </p>
+                      <p className="text-handwritten text-xs" style={{ color: photo.month ? "var(--pencil-gray)" : "var(--flannel-red)" }}>
+                        {photo.takenAt && photo.month === photo.takenAt.getMonth() + 1
+                          ? "찍은 달 칸에 넣었어요"
+                          : photo.month
+                            ? `${MONTH_LABELS[photo.month - 1]} 칸에 넣을게요`
+                            : photo.takenMonthFull && photo.takenAt
+                              ? `${MONTH_LABELS[photo.takenAt.getMonth()]} 칸은 이미 있어요. 넣을 달을 골라 주세요`
+                              : "넣을 달을 골라 주세요"}
+                      </p>
+                    </div>
+
                     {/* 월 선택 */}
                     <select
                       value={photo.month ?? ""}
@@ -348,18 +415,46 @@ function BatchContent() {
                       style={{ border: "1.5px solid var(--pencil-gray)", background: "#fff", color: "var(--ink)" }}
                     />
 
-                    {/* 삭제 */}
-                    <button
-                      onClick={() => handleRemovePhoto(photo.id)}
-                      className="text-handwritten text-xs self-start"
-                      style={{ color: "var(--flannel-red)" }}
-                    >
-                      빼기
-                    </button>
+                    {/* 바꾸기 · 빼기 */}
+                    <div className="flex gap-4">
+                      <label className="text-handwritten text-xs cursor-pointer" style={{ color: "var(--ink)", textDecoration: "underline" }}>
+                        다른 사진으로 바꾸기
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          disabled={preparing}
+                          onChange={(e) => handleReplacePhoto(photo.id, e)}
+                        />
+                      </label>
+                      <button
+                        onClick={() => handleRemovePhoto(photo.id)}
+                        className="text-handwritten text-xs"
+                        style={{ color: "var(--flannel-red)" }}
+                      >
+                        빼기
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
             </div>
+
+            {/* 사진 더 고르기 */}
+            {photos.length < emptyMonths.length && (
+              <label className="flex items-center justify-center mt-4 py-3 rounded cursor-pointer text-handwritten text-sm"
+                style={{ border: "2px dashed var(--pencil-gray)", color: "var(--pencil-gray)" }}>
+                {preparing ? "사진 준비하는 중..." : `+ 사진 더 고르기 (${emptyMonths.length - photos.length}장 더 가능)`}
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="hidden"
+                  disabled={preparing}
+                  onChange={(e) => handleFilesSelect(e, true)}
+                />
+              </label>
+            )}
 
             {unassigned > 0 && (
               <p className="text-handwritten text-xs mt-3" style={{ color: "var(--flannel-red)" }}>
@@ -375,7 +470,7 @@ function BatchContent() {
 
             <div className="flex gap-3 mt-5">
               <button
-                onClick={() => { setPhotos([]); setStep("select"); }}
+                onClick={() => { setPhotos([]); setNotice(""); setStep("select"); }}
                 className="btn-crayon btn-outline-ink flex-1 text-base"
               >
                 다시 고르기

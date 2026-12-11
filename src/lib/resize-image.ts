@@ -4,6 +4,9 @@
  * - Vercel 함수는 약 4.5MB가 넘는 요청 본문을 받지 않아서, 폰 원본 사진은 변환 전에 실패할 수 있다.
  * - 그림 변환에는 1600px 정도면 충분하고, 작을수록 업로드·변환이 빨라지고 비용도 준다.
  *
+ * - 캔버스로 다시 저장하므로 위치(GPS) 등 사진 속 메타데이터는 서버로 가지 않는다.
+ *   (촬영 날짜가 필요하면 이 함수보다 먼저 원본에서 읽을 것: photo-date.ts)
+ *
  * 디코딩할 수 없는 형식(예: 크롬의 HEIC)이면 원본을 그대로 돌려준다.
  */
 const MAX_DIMENSION = 1600;
@@ -47,12 +50,9 @@ export async function resizeImageForUpload(file: File): Promise<File> {
   const srcH = "naturalHeight" in source ? source.naturalHeight : source.height;
   if (!srcW || !srcH) return file;
 
+  // 작은 사진도 항상 캔버스로 다시 저장한다.
+  // 다시 저장하면 위치(GPS)·촬영 정보 같은 메타데이터가 빠진 채로 올라간다.
   const scale = Math.min(1, MAX_DIMENSION / Math.max(srcW, srcH));
-  // 이미 작고 가벼운 JPEG면 그대로 보낸다
-  if (scale === 1 && file.type === "image/jpeg" && file.size <= MAX_UPLOAD_BYTES) {
-    if ("close" in source) source.close();
-    return file;
-  }
 
   const w = Math.round(srcW * scale);
   const h = Math.round(srcH * scale);
