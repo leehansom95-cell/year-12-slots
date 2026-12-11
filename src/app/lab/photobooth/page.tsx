@@ -101,7 +101,6 @@ export default function PhotoboothLabPage() {
           dateStamp,
           siteHost: window.location.host,
           sansFamily: "-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif",
-          monoFamily: "'Courier New', Courier, monospace",
         },
         makeCanvas
       );
@@ -182,12 +181,9 @@ export default function PhotoboothLabPage() {
   return (
     <div className="min-h-dvh" style={{ background: "#1c1917", color: "#f3efe6" }}>
       <div className="max-w-md mx-auto px-5 py-8">
-        <p className="text-xs tracking-widest mb-2" style={{ fontFamily: "'Courier New', monospace", opacity: 0.6 }}>
-          STYLE TEST · PHOTOBOOTH
-        </p>
         <h1 className="text-2xl font-bold mb-2">포토부스 스타일 시안</h1>
         <p className="text-sm mb-6" style={{ opacity: 0.7 }}>
-          사진을 고르면 이 폰 안에서 바로 포토부스 띠로 만들어요. 서버로 올라가지 않고, 앨범에도 저장되지 않아요.
+          고른 사진에 필름 느낌만 입혀서 포토부스 띠로 만들어요. 그림으로 바꾸지 않아요. 사진은 이 폰 안에서만 쓰이고 서버로 올라가지 않아요.
         </p>
 
         {/* 사진 고르기 */}
@@ -228,7 +224,7 @@ export default function PhotoboothLabPage() {
                 </button>
               )}
               {s && (
-                <span className="absolute bottom-0.5 left-1 text-[10px]" style={{ fontFamily: "'Courier New', monospace", color: "#ff9a2e" }}>
+                <span className="absolute bottom-0.5 left-1 text-[10px]" style={{ color: "#ff9a2e" }}>
                   {i + 1}월
                 </span>
               )}

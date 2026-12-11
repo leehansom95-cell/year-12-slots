@@ -6,6 +6,7 @@
  * - 흑백 고대비, 진한 검정, 사진 둘레의 얇은 검은 테두리(반전 인화 방식의 흔적).
  * - 컷마다 노출이 조금씩 다르고, 입자와 가장자리 어두움이 있다.
  * - 오른쪽 아래 주황색 날짜 도장('26 3 14). 촬영 날짜가 없으면 달만.
+ *   폰트 대신 데이트백 카메라처럼 7세그먼트 LED 숫자로 그린다. 연도 제목도 같은 방식.
  * - 비어 있는 달은 빛이 안 들어간 검은 컷으로 둔다.
  *
  * 캔버스를 만드는 함수를 밖에서 받아서, 브라우저와 서버(견본 이미지) 양쪽에서 같은 코드로 그린다.
@@ -29,9 +30,8 @@ export interface BoothOptions {
   siteHost?: string;
   /** 같은 입력이면 같은 결과가 나오도록 (입자·기울기) */
   seed?: number;
-  /** 한글 글자를 그릴 폰트 (브라우저에선 시스템 산세리프) */
+  /** 글자 폰트 (브라우저에선 시스템 산세리프). 숫자 도장은 폰트 없이 직접 그린다. */
   sansFamily?: string;
-  monoFamily?: string;
 }
 
 type AnyCanvas = {
@@ -150,20 +150,81 @@ function stampText(frame: BoothFrame, year: number): string {
   return `'${yy} ${frame.month}`;
 }
 
-/** 90년대 필름카메라 날짜 도장: 주황색, 살짝 번진 빛 */
-function drawStamp(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, mono: string) {
+/**
+ * 90년대 필름카메라 날짜 도장 (데이트백): 폰트가 아니라 7세그먼트 LED 숫자를 직접 그린다.
+ * 실제 도장처럼 살짝 기울고, 주황색이 필름에 번진 빛이 있다.
+ */
+const SEGMENTS: Record<string, string> = {
+  "0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc",
+  "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg",
+};
+
+/** 오른쪽 끝(right) 기준으로 그린 뒤 전체 폭을 돌려준다 */
+function drawSegmentText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  right: number,
+  baseline: number,
+  h: number,
+  color = "#ff8f2b"
+): number {
+  const w = h * 0.5;
+  const gap = h * 0.2;
+  const t = Math.max(2.4, h * 0.13);
+  const widthOf = (ch: string) => (ch === "'" ? h * 0.18 : ch === " " ? h * 0.32 : w);
+  const total = [...text].reduce((sum, ch, i) => sum + widthOf(ch) + (i ? gap : 0), 0);
+  let x = right - total;
+
+  const paint = () => {
+    for (const ch of text) {
+      const cw = widthOf(ch);
+      const top = baseline - h;
+      const mid = baseline - h / 2;
+      const lines: [number, number, number, number][] = [];
+      if (ch === "'") {
+        lines.push([x + cw / 2, top, x + cw / 2, top + h * 0.28]);
+      } else if (SEGMENTS[ch]) {
+        const segs = SEGMENTS[ch];
+        const inset = t * 0.9;
+        if (segs.includes("a")) lines.push([x + inset, top, x + w - inset, top]);
+        if (segs.includes("b")) lines.push([x + w, top + inset, x + w, mid - inset]);
+        if (segs.includes("c")) lines.push([x + w, mid + inset, x + w, baseline - inset]);
+        if (segs.includes("d")) lines.push([x + inset, baseline, x + w - inset, baseline]);
+        if (segs.includes("e")) lines.push([x, mid + inset, x, baseline - inset]);
+        if (segs.includes("f")) lines.push([x, top + inset, x, mid - inset]);
+        if (segs.includes("g")) lines.push([x + inset, mid, x + w - inset, mid]);
+      }
+      for (const [x1, y1, x2, y2] of lines) {
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      }
+      x += cw + gap;
+    }
+  };
+
   ctx.save();
-  ctx.font = `bold 21px ${mono}`;
-  ctx.textAlign = "right";
-  ctx.textBaseline = "alphabetic";
-  ctx.shadowColor = "rgba(255, 120, 20, 0.9)";
-  ctx.shadowBlur = 7;
-  ctx.fillStyle = "#ff9a2e";
-  ctx.fillText(text, x, y);
+  // 숫자 아래쪽을 기준으로 살짝 기울이기 (LCD 숫자처럼)
+  ctx.translate(0, baseline);
+  ctx.transform(1, 0, -0.1, 1, 0, 0);
+  ctx.translate(0, -baseline);
+  ctx.lineCap = "round";
+  ctx.lineWidth = t;
+  // 필름에 번진 빛
+  ctx.shadowColor = "rgba(255, 110, 20, 0.85)";
+  ctx.shadowBlur = Math.min(16, h * 0.3);
+  ctx.strokeStyle = color;
+  const startX = x;
+  paint();
+  // 가운데 밝은 심
   ctx.shadowBlur = 0;
-  ctx.fillStyle = "rgba(255, 214, 150, 0.85)";
-  ctx.fillText(text, x, y);
+  ctx.lineWidth = t * 0.45;
+  ctx.strokeStyle = "rgba(255, 226, 170, 0.9)";
+  x = startX;
+  paint();
   ctx.restore();
+  return total;
 }
 
 function drawStrip(
@@ -174,7 +235,6 @@ function drawStrip(
 ): AnyCanvas {
   const c = makeCanvas(STRIP_W, STRIP_H);
   const ctx = ctx2d(c);
-  const mono = opts.monoFamily ?? "'Courier New', Courier, monospace";
   const sans = opts.sansFamily ?? "sans-serif";
 
   // 인화지: 아주 살짝 누런 흰색 + 종이 얼룩
@@ -209,7 +269,7 @@ function drawStrip(
       ctx.fillText("아직 비어 있어요", x + FRAME_W / 2, y + FRAME_H / 2 + 24);
       ctx.restore();
     } else if (opts.dateStamp) {
-      drawStamp(ctx, stampText(f, opts.year), x + FRAME_W - 12, y + FRAME_H - 14, mono);
+      drawSegmentText(ctx, stampText(f, opts.year), x + FRAME_W - 14, y + FRAME_H - 14, 22);
     }
   });
 
@@ -217,10 +277,10 @@ function drawStrip(
   const first = frames[0].month;
   const last = frames[frames.length - 1].month;
   ctx.save();
-  ctx.fillStyle = "rgba(40, 34, 30, 0.55)";
-  ctx.font = `13px ${mono}`;
+  ctx.fillStyle = "rgba(40, 34, 30, 0.45)";
+  ctx.font = `14px ${sans}`;
   ctx.textAlign = "center";
-  ctx.fillText(`${opts.year} · ${first}—${last}`, STRIP_W / 2, STRIP_H - 18);
+  ctx.fillText(`${first}월 – ${last}월`, STRIP_W / 2, STRIP_H - 18);
   ctx.restore();
   return c;
 }
@@ -236,7 +296,6 @@ export function renderPhotoboothStory(
   target.height = STORY_H;
   const ctx = ctx2d(target);
   const rand = rng(opts.seed ?? 12);
-  const mono = opts.monoFamily ?? "'Courier New', Courier, monospace";
   const sans = opts.sansFamily ?? "sans-serif";
 
   // 바탕: 어두운 나무 책상 같은 따뜻한 검정 + 입자
@@ -251,20 +310,20 @@ export function renderPhotoboothStory(
   }
   ctx.putImageData(bg, 0, 0);
 
-  // 제목
+  // 제목: 큰 글씨 대신 데이트백 LED로 찍힌 연도 + 작은 이름
   ctx.save();
-  ctx.fillStyle = "#f3efe6";
+  drawSegmentText(ctx, String(opts.year), STORY_W - 70, 300, 64);
+  ctx.restore();
+  ctx.save();
+  ctx.fillStyle = "rgba(243, 239, 230, 0.9)";
+  ctx.font = `600 40px ${sans}`;
   ctx.textAlign = "left";
-  ctx.font = `bold 120px ${mono}`;
-  ctx.fillText(String(opts.year), 64, 230);
-  ctx.font = `bold 34px ${sans}`;
   const title = opts.name.trim() ? `${opts.name.trim()}의 12칸` : "올해의 12칸";
-  ctx.fillText(title, 70, 296);
-  ctx.fillStyle = "rgba(243, 239, 230, 0.5)";
-  ctx.font = `20px ${mono}`;
-  ctx.textAlign = "right";
+  ctx.fillText(title, 66, 262);
   const filled = frames.filter((f) => f.image).length;
-  ctx.fillText(`${filled}/12 FRAMES`, STORY_W - 64, 290);
+  ctx.fillStyle = "rgba(243, 239, 230, 0.45)";
+  ctx.font = `22px ${sans}`;
+  ctx.fillText(`12칸 중 ${filled}칸`, 68, 302);
   ctx.restore();
 
   // 띠 3장
@@ -291,8 +350,8 @@ export function renderPhotoboothStory(
 
   if (opts.siteHost) {
     ctx.save();
-    ctx.fillStyle = "rgba(243, 239, 230, 0.4)";
-    ctx.font = `18px ${mono}`;
+    ctx.fillStyle = "rgba(243, 239, 230, 0.35)";
+    ctx.font = `18px ${sans}`;
     ctx.textAlign = "center";
     ctx.fillText(opts.siteHost, STORY_W / 2, STORY_H - 44);
     ctx.restore();
