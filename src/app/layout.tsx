@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Gaegu } from "next/font/google";
+import { Gaegu, Instrument_Sans } from "next/font/google";
 import "./globals.css";
 
 const gaegu = Gaegu({
@@ -7,6 +7,14 @@ const gaegu = Gaegu({
   weight: ["300", "400", "700"],
   display: "swap",
   variable: "--font-gaegu",
+});
+
+// 미니멀 시안용 라틴 글꼴 (한글은 기기 기본 글꼴로)
+const instrument = Instrument_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  display: "swap",
+  variable: "--font-ui",
 });
 
 export const metadata: Metadata = {
@@ -30,7 +38,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ko" className={`h-full ${gaegu.variable}`}>
+    <html lang="ko" className={`h-full ${gaegu.variable} ${instrument.variable}`}>
       <body className="min-h-full">
         <div className="app-container">{children}</div>
       </body>

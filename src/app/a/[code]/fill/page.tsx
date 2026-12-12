@@ -8,8 +8,11 @@ import { getSavedAuthorName, saveAuthorName } from "@/lib/year-end";
 import { getDeviceId } from "@/lib/device-id";
 import { resizeImageForUpload, readErrorMessage, networkErrorMessage, MAX_UPLOAD_BYTES } from "@/lib/resize-image";
 import { readTakenAt, formatTakenAt } from "@/lib/photo-date";
+import { EN_MONTHS } from "@/lib/minimal";
 
 type Step = "photo" | "consent" | "generating" | "preview";
+/** 칸에 넣는 방식: 사진 그대로(AI 없음) / 크레용 그림으로(AI) */
+type FillStyle = "photo" | "crayon";
 
 const MONTH_LABELS = [
   "1월", "2월", "3월", "4월", "5월", "6월",
@@ -35,6 +38,7 @@ function FillFlow() {
   const [filledMonths, setFilledMonths] = useState<Set<number>>(new Set());
   const [albumYear, setAlbumYear] = useState<number | null>(null);
   const [ownerKey, setOwnerKey] = useState<string | null>(null);
+  const [fillStyle, setFillStyle] = useState<FillStyle>("photo");
 
   // 주인인지(이 기기에 관리 키가 있는지), 전에 쓴 이름이 있는지
   useEffect(() => {
@@ -91,9 +95,11 @@ function FillFlow() {
       formData.append("albumCode", code);
       formData.append("month", String(month));
       formData.append("deviceId", getDeviceId());
-      const res = await fetch("/api/generate", { method: "POST", body: formData });
+      // 사진 그대로면 AI 없이 올리기만 한다 (하루 그림 한도를 쓰지 않음)
+      const endpoint = fillStyle === "photo" ? "/api/upload-photo" : "/api/generate";
+      const res = await fetch(endpoint, { method: "POST", body: formData });
       if (!res.ok) {
-        throw new Error(await readErrorMessage(res, "변환에 실패했어요"));
+        throw new Error(await readErrorMessage(res, fillStyle === "photo" ? "사진을 올리지 못했어요" : "변환에 실패했어요"));
       }
       const data = await res.json();
       setGeneratedImage(data.imageUrl);
@@ -135,139 +141,148 @@ function FillFlow() {
     handleGenerate();
   }
 
+  const monthTag = `(${String(month).padStart(2, "0")})`;
+
   return (
-    <div className="min-h-dvh plaid-bg">
-      {/* 장식 */}
-      <img src="/assets/stickers/star-1.png" alt="" className="fixed top-3 right-2 w-36 opacity-85 pointer-events-none" style={{ transform: "rotate(10deg)" }} />
-      <img src="/assets/stickers/star-3.png" alt="" className="fixed bottom-20 left-2 w-28 opacity-80 pointer-events-none" style={{ transform: "rotate(-12deg)" }} />
-      <img src="/assets/stickers/tape-1.png" alt="" className="fixed top-1/3 left-1 w-24 opacity-70 pointer-events-none" style={{ transform: "rotate(4deg)" }} />
-      <img src="/assets/stickers/circle.png" alt="" className="fixed bottom-1/3 right-3 w-20 opacity-75 pointer-events-none" style={{ transform: "rotate(-8deg)" }} />
-      <img src="/assets/stickers/star-2.png" alt="" className="fixed top-14 left-5 w-20 opacity-80 pointer-events-none" style={{ transform: "rotate(20deg)" }} />
-      <img src="/assets/stickers/gift.png" alt="" className="fixed bottom-10 right-5 w-24 opacity-75 pointer-events-none" style={{ transform: "rotate(-5deg)" }} />
+    <div className="theme-min">
+      <div className="max-w-[430px] mx-auto px-5 pb-10">
+        <div className="flex justify-between pt-5 mb-10">
+          <button onClick={() => router.push(`/a/${code}`)} className="min-label">← 앨범</button>
+          <span className="min-label">{monthTag} {EN_MONTHS[month - 1]}</span>
+        </div>
 
-      <div className="content-container px-4 py-6">
-        <div className="paper-surface stitched-border px-5 py-6" style={{ borderRadius: "4px" }}>
-          {/* 사진 */}
-          {step === "photo" && (
-            <div className="flex flex-col gap-5">
-              <h2 className="text-handwritten text-xl font-bold" style={{ color: "var(--ink)" }}>
-                {MONTH_LABELS[month - 1]} 사진을 골라주세요
-              </h2>
-              <p className="text-handwritten text-sm" style={{ color: "var(--pencil-gray)" }}>손그림으로 바뀌어요</p>
-              <label className="flex flex-col items-center justify-center aspect-square rounded cursor-pointer"
-                style={{ border: "2.5px dashed var(--pencil-gray)", background: "var(--cream)" }}>
-                {photoPreview ? (
-                  <img src={photoPreview} alt="선택한 사진" className="w-full h-full object-cover rounded" />
-                ) : (
-                  <>
-                    <img src="/assets/stickers/circle.png" alt="" className="w-24 mb-2 opacity-90" />
-                    <span className="text-handwritten text-sm" style={{ color: "var(--pencil-gray)" }}>눌러서 사진 선택</span>
-                  </>
-                )}
-                <input type="file" accept="image/*" onChange={handlePhotoSelect} className="hidden" />
-              </label>
-              {error && <p className="text-handwritten text-xs" style={{ color: "var(--flannel-red)" }}>{error}</p>}
+        {/* 사진 고르기 */}
+        {step === "photo" && (
+          <div className="flex flex-col gap-6">
+            <div>
+              <p className="text-[22px] leading-snug">{MONTH_LABELS[month - 1]}의 한 장</p>
+              <p className="min-label mt-1">그 달을 떠올리게 하는 사진을 골라 주세요</p>
             </div>
-          )}
-
-          {/* 동의 */}
-          {step === "consent" && (
-            <div className="flex flex-col gap-5">
-              <h2 className="text-handwritten text-xl font-bold" style={{ color: "var(--ink)" }}>{MONTH_LABELS[month - 1]} 칸, 이 사진으로 할까요?</h2>
-              {photoPreview && <img src={photoPreview} alt="선택한 사진" className="w-full aspect-square object-cover rounded polaroid-card" />}
-              {(() => {
-                if (!takenAt) {
-                  return (
-                    <p className="text-handwritten text-sm text-center -mt-2" style={{ color: "var(--pencil-gray)" }}>
-                      찍은 날짜가 없는 사진이에요. {MONTH_LABELS[month - 1]} 칸에 넣을게요
-                    </p>
-                  );
-                }
-                const takenMonth = takenAt.getMonth() + 1;
-                const canMove = takenMonth !== month && !filledMonths.has(takenMonth);
-                return (
-                  <div className="text-center -mt-2">
-                    <p className="text-handwritten text-sm" style={{ color: "var(--ink)" }}>
-                      {formatTakenAt(takenAt, albumYear ?? undefined)}
-                      {takenMonth === month ? ` · ${MONTH_LABELS[month - 1]} 칸에 딱 맞아요` : ""}
-                    </p>
-                    {canMove && (
-                      <button
-                        onClick={() => router.replace(`/a/${code}/fill?m=${takenMonth}`)}
-                        className="text-handwritten text-sm mt-1 underline"
-                        style={{ color: "var(--flannel-red)" }}
-                      >
-                        {MONTH_LABELS[month - 1]} 대신 {MONTH_LABELS[takenMonth - 1]} 칸에 넣기
-                      </button>
-                    )}
-                  </div>
-                );
-              })()}
-              <button onClick={handleGenerate} className="btn-crayon btn-red w-full">이걸로 하기</button>
-              <button onClick={() => setStep("photo")} className="btn-crayon btn-outline-ink w-full">다른 사진 고르기</button>
-              <p className="text-handwritten text-xs text-center" style={{ color: "var(--pencil-gray)" }}>
-                사진 속 사람들에게 동의를 받은 뒤 올려주세요
-              </p>
-            </div>
-          )}
-
-          {/* 변환 중 */}
-          {step === "generating" && (
-            <div className="flex flex-col items-center justify-center min-h-[50dvh] gap-4">
-              <img src="/assets/stickers/star-2.png" alt="" className="w-32 float-anim" />
-              <p className="text-handwritten text-sm" style={{ color: "var(--pencil-gray)" }}>손그림으로 바꾸는 중...</p>
-            </div>
-          )}
-
-          {/* 미리보기 + 제목 입력 */}
-          {step === "preview" && (
-            <div className="flex flex-col gap-5">
-              <h2 className="text-handwritten text-xl font-bold" style={{ color: "var(--ink)" }}>어때요?</h2>
-              {generatedImage && (
-                <div className="polaroid-card overflow-hidden">
-                  <img src={generatedImage} alt="변환된 그림" className="w-full aspect-square object-cover" />
-                </div>
+            <label className="relative aspect-square cursor-pointer flex items-center justify-center" style={{ background: "rgba(27,26,24,0.045)" }}>
+              {photoPreview ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={photoPreview} alt="선택한 사진" className="w-full h-full object-cover" />
+              ) : (
+                <span className="text-[13px]" style={{ color: "var(--min-muted)" }}>+ 사진 고르기</span>
               )}
+              <input type="file" accept="image/*" onChange={handlePhotoSelect} className="hidden" />
+            </label>
+            {error && <p className="text-[12px]" style={{ color: "#A23B2A" }}>{error}</p>}
+          </div>
+        )}
 
-              <div className="flex gap-3">
-                <button onClick={handleRetry} disabled={retryCount >= 1}
-                  className="btn-crayon btn-outline-ink flex-1" style={{ opacity: retryCount >= 1 ? 0.4 : 1 }}>
-                  다시 만들기 ({1 - retryCount}회)
-                </button>
+        {/* 확인 + 넣는 방식 */}
+        {step === "consent" && (
+          <div className="flex flex-col gap-6">
+            <p className="text-[22px] leading-snug">{MONTH_LABELS[month - 1]} 칸, 이 사진으로 할까요?</p>
+            {photoPreview && (
+              <div className="relative">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={photoPreview} alt="선택한 사진" className="w-full aspect-square object-cover" />
+                <div className="flex justify-between mt-1.5">
+                  <span className="min-label">
+                    {takenAt ? formatTakenAt(takenAt, albumYear ?? undefined) : "찍은 날짜가 없는 사진"}
+                  </span>
+                  <span className="min-label">{EN_MONTHS[month - 1]}</span>
+                </div>
               </div>
+            )}
+            {(() => {
+              if (!takenAt) return null;
+              const takenMonth = takenAt.getMonth() + 1;
+              const canMove = takenMonth !== month && !filledMonths.has(takenMonth);
+              if (!canMove) return null;
+              return (
+                <button onClick={() => router.replace(`/a/${code}/fill?m=${takenMonth}`)} className="text-[13px] underline text-left -mt-3">
+                  {MONTH_LABELS[month - 1]} 대신 찍은 달인 {MONTH_LABELS[takenMonth - 1]} 칸에 넣기
+                </button>
+              );
+            })()}
 
-              <h2 className="text-handwritten text-lg font-bold mt-2" style={{ color: "var(--ink)" }}>제목을 붙여주세요</h2>
-              <p className="text-handwritten text-xs" style={{ color: "var(--pencil-gray)" }}>안 써도 괜찮아요</p>
+            {/* 넣는 방식 */}
+            <div className="grid grid-cols-2 gap-2">
+              {([
+                ["photo", "사진 그대로", "바로 들어가요"],
+                ["crayon", "크레용 그림으로", "AI가 그려 줘요 · 20초쯤"],
+              ] as const).map(([value, label, hint]) => (
+                <button
+                  key={value}
+                  onClick={() => setFillStyle(value)}
+                  className="text-left px-3 py-3"
+                  style={{
+                    border: `1px solid ${fillStyle === value ? "var(--min-ink)" : "var(--min-line)"}`,
+                  }}
+                >
+                  <span className="block text-[14px]">{label}</span>
+                  <span className="block min-label mt-0.5">{hint}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <button onClick={handleGenerate} className="min-btn min-btn-solid w-full">이 사진으로 하기</button>
+              <button onClick={() => setStep("photo")} className="min-btn w-full">다른 사진 고르기</button>
+            </div>
+            <p className="min-label text-center">사진 속 사람들에게 동의를 받은 뒤 올려 주세요</p>
+          </div>
+        )}
+
+        {/* 올리는 중 / 그리는 중 */}
+        {step === "generating" && (
+          <div className="flex flex-col items-center justify-center min-h-[50dvh] gap-2">
+            <p className="text-[15px]">{fillStyle === "photo" ? "사진을 넣는 중" : "크레용으로 그리는 중"}</p>
+            <p className="min-label">{fillStyle === "photo" ? "금방 끝나요" : "20초쯤 걸려요. 화면을 켜 둔 채 기다려 주세요"}</p>
+          </div>
+        )}
+
+        {/* 결과 + 제목 */}
+        {step === "preview" && (
+          <div className="flex flex-col gap-6">
+            {generatedImage && (
+              <div>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={generatedImage} alt="칸에 들어갈 사진" className="w-full aspect-square object-cover" />
+                <div className="flex justify-between mt-1.5">
+                  <span className="min-label">{EN_MONTHS[month - 1]}</span>
+                  <span className="min-label">{title.trim()}</span>
+                </div>
+              </div>
+            )}
+
+            {fillStyle === "crayon" && (
+              <button onClick={handleRetry} disabled={retryCount >= 1} className="min-btn w-full">
+                다시 그리기 ({1 - retryCount}번 남음)
+              </button>
+            )}
+
+            <label className="block">
+              <span className="min-label">제목 (안 써도 돼요)</span>
               <div className="relative">
                 <input type="text" value={title}
                   onChange={(e) => setTitle(e.target.value.slice(0, MAX_TITLE_LENGTH))}
                   placeholder={TITLE_PLACEHOLDERS[placeholderIdx]}
-                  className="input-handwritten" />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-handwritten text-xs" style={{ color: "var(--pencil-gray)" }}>
-                  {title.length}/{MAX_TITLE_LENGTH}
-                </span>
+                  className="min-input" />
+                <span className="absolute right-0 top-1/2 -translate-y-1/2 min-label">{title.length}/{MAX_TITLE_LENGTH}</span>
               </div>
+            </label>
 
-              {!ownerKey && (
-                <>
-                  <h2 className="text-handwritten text-lg font-bold mt-1" style={{ color: "var(--ink)" }}>누가 그렸는지 남길까요?</h2>
-                  <div className="relative">
-                    <input type="text" value={authorName}
-                      onChange={(e) => setAuthorName(e.target.value.slice(0, MAX_AUTHOR_LENGTH))}
-                      placeholder="이름이나 별명 (안 써도 돼요)"
-                      className="input-handwritten" />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-handwritten text-xs" style={{ color: "var(--pencil-gray)" }}>
-                      {authorName.length}/{MAX_AUTHOR_LENGTH}
-                    </span>
-                  </div>
-                </>
-              )}
+            {!ownerKey && (
+              <label className="block">
+                <span className="min-label">누가 채웠는지 (안 써도 돼요)</span>
+                <div className="relative">
+                  <input type="text" value={authorName}
+                    onChange={(e) => setAuthorName(e.target.value.slice(0, MAX_AUTHOR_LENGTH))}
+                    placeholder="이름이나 별명"
+                    className="min-input" />
+                  <span className="absolute right-0 top-1/2 -translate-y-1/2 min-label">{authorName.length}/{MAX_AUTHOR_LENGTH}</span>
+                </div>
+              </label>
+            )}
 
-              {error && <p className="text-handwritten text-xs text-center" style={{ color: "var(--flannel-red)" }}>{error}</p>}
-              <button onClick={handleConfirm} className="btn-crayon btn-red w-full">완료</button>
-            </div>
-          )}
-        </div>
+            {error && <p className="text-[12px] text-center" style={{ color: "#A23B2A" }}>{error}</p>}
+            <button onClick={handleConfirm} className="min-btn min-btn-solid w-full">칸에 넣기</button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -276,10 +291,8 @@ function FillFlow() {
 export default function FillPage() {
   return (
     <Suspense fallback={
-      <div className="flex items-center justify-center min-h-dvh plaid-bg">
-        <div className="paper-surface px-8 py-6 text-center" style={{ borderRadius: "4px" }}>
-          <p className="text-handwritten text-sm" style={{ color: "var(--pencil-gray)" }}>로딩 중...</p>
-        </div>
+      <div className="theme-min flex items-center justify-center">
+        <p className="min-label">불러오는 중</p>
       </div>
     }>
       <FillFlow />
