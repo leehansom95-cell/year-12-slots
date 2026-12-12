@@ -4,18 +4,12 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { getSerifFontFamily, getUiFontFamily } from "@/lib/minimal";
 import { RECAP_SAMPLES } from "@/lib/recap-samples";
-import {
-  buildRecapData,
-  drawRecap,
-  recapDuration,
-  recapProgressAt,
-  RECAP_H,
-  RECAP_W,
-  type RecapData,
-} from "@/lib/recap-canvas";
+import { buildRecapData, RECAP_H, RECAP_W, type RecapData } from "@/lib/recap-canvas";
+import { RECAP_STYLES, type RecapStyleId } from "@/lib/recap-styles";
 
 /**
- * 영상 시안: 채워진 칸이 하나씩 가운데 크게 나왔다가 제 칸으로 들어간다.
+ * 영상 시안: 저장 이미지 스타일마다 다르게 움직인다 (recap-styles.ts의 motion 참고).
+ * ?style=calendar|editorial|index 로 처음 스타일을 고를 수 있다.
  * ?code=앨범코드 로 실제 앨범, 없으면 샘플 그림으로 보여 준다.
  * 녹화는 브라우저의 MediaRecorder로 기기 안에서만 한다(서버 비용 없음).
  */
@@ -32,6 +26,9 @@ function RecapLab() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dataRef = useRef<RecapData | null>(null);
   const rafRef = useRef<number>(0);
+  const initialStyle = (RECAP_STYLES.find((x) => x.id === params.get("style"))?.id ?? "minimal") as RecapStyleId;
+  const [styleId, setStyleId] = useState<RecapStyleId>(initialStyle);
+  const style = RECAP_STYLES.find((x) => x.id === styleId) ?? RECAP_STYLES[0];
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [recording, setRecording] = useState(false);
@@ -73,18 +70,18 @@ function RecapLab() {
     if (!canvas || !data) return Promise.resolve();
     cancelAnimationFrame(rafRef.current);
     const ctx = canvas.getContext("2d")!;
-    const total = recapDuration(data.cells.filter((c) => c.image).length);
+    const total = style.duration(data);
     const start = performance.now();
     return new Promise((resolve) => {
       const frame = (now: number) => {
         const t = (now - start) / 1000;
-        drawRecap(ctx, data, recapProgressAt(Math.min(t, total), data.cells));
+        style.draw(ctx, data, Math.min(t, total));
         if (t < total) rafRef.current = requestAnimationFrame(frame);
         else resolve();
       };
       rafRef.current = requestAnimationFrame(frame);
     });
-  }, []);
+  }, [style]);
 
   useEffect(() => {
     if (ready) play();
@@ -140,7 +137,26 @@ function RecapLab() {
           <span className="min-label">(video) 시안</span>
         </div>
 
-        <div className="mt-6 mx-auto max-w-[300px]">
+        <div className="flex justify-center gap-1.5 mt-5">
+          {RECAP_STYLES.map((x) => (
+            <button
+              key={x.id}
+              disabled={recording}
+              onClick={() => { setStyleId(x.id); setVideo(null); }}
+              className="min-label px-3 py-1.5 rounded-full"
+              style={
+                styleId === x.id
+                  ? { background: "var(--min-ink)", color: "var(--bone)" }
+                  : { boxShadow: "inset 0 0 0 1px var(--min-line)" }
+              }
+            >
+              {x.label}
+            </button>
+          ))}
+        </div>
+        <p className="min-label text-center mt-3">{style.motion}</p>
+
+        <div className="mt-5 mx-auto max-w-[300px]">
           <canvas
             ref={canvasRef}
             width={RECAP_W}

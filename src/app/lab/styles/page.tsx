@@ -68,9 +68,11 @@ function StylesLab() {
               className="w-full block"
               style={{ aspectRatio: "9 / 16", boxShadow: "0 0 0 1px var(--min-line)" }}
             />
-            <figcaption className="flex justify-between mt-2">
+            <figcaption className="flex justify-between items-baseline mt-2">
               <span className="text-[13px]">{s.label}</span>
-              <span className="min-label">{String(i + 1).padStart(2, "0")}</span>
+              <a href={`/lab/recap?style=${s.id}${code ? `&code=${code}` : ""}`} className="min-label underline underline-offset-4">
+                영상으로 보기
+              </a>
             </figcaption>
           </figure>
         ))}
