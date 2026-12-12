@@ -2,7 +2,8 @@
 
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { getUiFontFamily } from "@/lib/minimal";
+import { getSerifFontFamily, getUiFontFamily } from "@/lib/minimal";
+import { RECAP_SAMPLES } from "@/lib/recap-samples";
 import {
   buildRecapData,
   drawRecap,
@@ -18,16 +19,6 @@ import {
  * ?code=앨범코드 로 실제 앨범, 없으면 샘플 그림으로 보여 준다.
  * 녹화는 브라우저의 MediaRecorder로 기기 안에서만 한다(서버 비용 없음).
  */
-
-const SAMPLES: { month: number; src: string; title: string; author: string }[] = [
-  { month: 1, src: "/assets/samples/sample-winter.png", title: "첫눈", author: "지수" },
-  { month: 3, src: "/assets/samples/sample-spring.png", title: "벚꽃길", author: "민호" },
-  { month: 5, src: "/assets/samples/sample-family.png", title: "가족 소풍", author: "엄마" },
-  { month: 7, src: "/assets/samples/sample-summer.png", title: "바다", author: "유진" },
-  { month: 8, src: "/assets/samples/sample-music.png", title: "페스티벌", author: "다은" },
-  { month: 10, src: "/assets/samples/sample-autumn.png", title: "단풍", author: "서준" },
-  { month: 12, src: "/assets/samples/sample-party.png", title: "연말 파티", author: "하린" },
-];
 
 function pickMimeType(): string {
   const options = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
@@ -57,13 +48,14 @@ function RecapLab() {
         const res = await fetch(`/api/albums/${code}`);
         if (!res.ok) { setError("앨범을 찾지 못했어요"); return; }
         const json = await res.json();
-        data = await buildRecapData(json.album, json.slots, font, host);
+        data = await buildRecapData(json.album, json.slots, font, host, getSerifFontFamily());
       } else {
         data = await buildRecapData(
           { owner_name: "한솜", year: new Date().getFullYear() },
-          SAMPLES.map((s) => ({ month: s.month, status: "filled", image_path: s.src, title: s.title, author_name: s.author })),
+          RECAP_SAMPLES,
           font,
           host,
+          getSerifFontFamily(),
         );
       }
       if (cancelled) return;

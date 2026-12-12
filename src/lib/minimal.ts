@@ -17,3 +17,9 @@ export function getUiFontFamily(): string {
   const fromVar = getComputedStyle(document.documentElement).getPropertyValue("--font-ui").trim();
   return `${fromVar ? fromVar + ", " : ""}-apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`;
 }
+
+/** 세리프(Instrument Serif) + 한글은 기기 기본 명조/고딕 */
+export function getSerifFontFamily(): string {
+  const fromVar = getComputedStyle(document.documentElement).getPropertyValue("--font-serif").trim();
+  return `${fromVar ? fromVar + ", " : ""}"Apple SD Gothic Neo", "Noto Sans KR", serif`;
+}

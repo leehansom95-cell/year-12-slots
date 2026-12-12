@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Gaegu, Instrument_Sans } from "next/font/google";
+import { Gaegu, Instrument_Sans, Instrument_Serif } from "next/font/google";
 import "./globals.css";
 
 const gaegu = Gaegu({
@@ -15,6 +15,15 @@ const instrument = Instrument_Sans({
   weight: ["400", "500"],
   display: "swap",
   variable: "--font-ui",
+});
+
+// 에디토리얼 시안용 세리프 (영문 제목·달 이름)
+const instrumentSerif = Instrument_Serif({
+  subsets: ["latin"],
+  weight: "400",
+  style: ["normal", "italic"],
+  display: "swap",
+  variable: "--font-serif",
 });
 
 export const metadata: Metadata = {
@@ -38,7 +47,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ko" className={`h-full ${gaegu.variable} ${instrument.variable}`}>
+    <html lang="ko" className={`h-full ${gaegu.variable} ${instrument.variable} ${instrumentSerif.variable}`}>
       <body className="min-h-full">
         <div className="app-container">{children}</div>
       </body>

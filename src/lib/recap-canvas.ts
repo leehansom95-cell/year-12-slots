@@ -27,6 +27,7 @@ export interface RecapData {
   host: string;
   cells: RecapCell[]; // 12개, 달 순서
   fontFamily: string;
+  serifFamily: string;
 }
 
 const PAD_X = 120; // 괄호 안쪽 사진 영역 시작
@@ -49,8 +50,19 @@ function easeOutCubic(t: number) {
   return 1 - Math.pow(1 - t, 3);
 }
 
+/** 직사각형 칸에 object-fit: cover + 위치 반영 */
+export function drawCoverRect(ctx: CanvasRenderingContext2D, cell: RecapCell, x: number, y: number, w: number, h: number) {
+  if (!cell.image) return;
+  const scale = Math.max(w / cell.imageWidth, h / cell.imageHeight);
+  const sw = w / scale;
+  const sh = h / scale;
+  const sx = (cell.imageWidth - sw) * (cell.posX / 100);
+  const sy = (cell.imageHeight - sh) * (cell.posY / 100);
+  ctx.drawImage(cell.image, sx, sy, sw, sh, x, y, w, h);
+}
+
 /** object-fit: cover + 위치 반영해서 정사각형으로 그리기 */
-function drawCover(ctx: CanvasRenderingContext2D, cell: RecapCell, x: number, y: number, size: number) {
+export function drawCover(ctx: CanvasRenderingContext2D, cell: RecapCell, x: number, y: number, size: number) {
   if (!cell.image) return;
   const crop = Math.min(cell.imageWidth, cell.imageHeight);
   const sx = (cell.imageWidth - crop) * (cell.posX / 100);
@@ -58,7 +70,7 @@ function drawCover(ctx: CanvasRenderingContext2D, cell: RecapCell, x: number, y:
   ctx.drawImage(cell.image, sx, sy, crop, crop, x, y, size, size);
 }
 
-function fit(ctx: CanvasRenderingContext2D, text: string, max: number) {
+export function fit(ctx: CanvasRenderingContext2D, text: string, max: number) {
   if (ctx.measureText(text).width <= max) return text;
   let t = text;
   while (t.length > 1 && ctx.measureText(t + "…").width > max) t = t.slice(0, -1);
@@ -222,6 +234,7 @@ export async function buildRecapData(
   slots: SlotLike[],
   fontFamily: string,
   host: string,
+  serifFamily = fontFamily,
 ): Promise<RecapData> {
   const byMonth = new Map(slots.filter((s) => s.status === "filled" && s.image_path).map((s) => [s.month, s]));
   const cells = await Promise.all(
@@ -245,12 +258,17 @@ export async function buildRecapData(
   if ("fonts" in document) {
     const sample = [`${album.owner_name}의 열두 달`, "올해의 12칸 / +()·…by", host, ...EN_MONTHS, ...cells.map((c) => `${c.title ?? ""}${c.author ?? ""}`), "0123456789"].join("");
     try {
-      await Promise.all([document.fonts.load(`400 34px ${fontFamily}`, sample), document.fonts.load(`500 34px ${fontFamily}`, sample)]);
+      await Promise.all([
+        document.fonts.load(`400 34px ${fontFamily}`, sample),
+        document.fonts.load(`500 34px ${fontFamily}`, sample),
+        document.fonts.load(`400 34px ${serifFamily}`, sample + "TWELVEVol.No"),
+        document.fonts.load(`italic 400 34px ${serifFamily}`, sample),
+      ]);
       await document.fonts.ready;
     } catch {
       // 글꼴을 못 받아도 기본 글꼴로 그린다
     }
   }
 
-  return { year: album.year, name: album.owner_name, host, cells, fontFamily };
+  return { year: album.year, name: album.owner_name, host, cells, fontFamily, serifFamily };
 }

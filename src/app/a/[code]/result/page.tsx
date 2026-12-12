@@ -3,8 +3,9 @@
 import { useParams } from "next/navigation";
 import { useEffect, useState, useRef, useCallback, Suspense } from "react";
 import { getOwnerKey } from "@/lib/owner-key";
-import { getUiFontFamily } from "@/lib/minimal";
-import { buildRecapData, drawRecap, RECAP_H, RECAP_W } from "@/lib/recap-canvas";
+import { getSerifFontFamily, getUiFontFamily } from "@/lib/minimal";
+import { buildRecapData, RECAP_H, RECAP_W, type RecapData } from "@/lib/recap-canvas";
+import { RECAP_STYLES, type RecapStyleId } from "@/lib/recap-styles";
 import type { Album, Slot } from "@/types";
 
 function ResultContent() {
@@ -14,7 +15,9 @@ function ResultContent() {
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [imageUrl, setImageUrl] = useState("");
+  const [style, setStyle] = useState<RecapStyleId>("minimal");
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const dataRef = useRef<RecapData | null>(null);
 
   const fetchAlbum = useCallback(async () => {
     const ownerKey = getOwnerKey(code);
@@ -32,14 +35,17 @@ function ResultContent() {
   const generateImage = useCallback(async () => {
     if (!album || !canvasRef.current) return;
     setGenerating(true);
-    const data = await buildRecapData(album, slots, getUiFontFamily(), window.location.host);
+    if (!dataRef.current) {
+      dataRef.current = await buildRecapData(album, slots, getUiFontFamily(), window.location.host, getSerifFontFamily());
+    }
     const canvas = canvasRef.current;
     canvas.width = RECAP_W;
     canvas.height = RECAP_H;
-    drawRecap(canvas.getContext("2d")!, data);
+    const draw = RECAP_STYLES.find((s) => s.id === style)?.draw ?? RECAP_STYLES[0].draw;
+    draw(canvas.getContext("2d")!, dataRef.current);
     setImageUrl(canvas.toDataURL("image/png"));
     setGenerating(false);
-  }, [album, slots]);
+  }, [album, slots, style]);
 
   useEffect(() => {
     if (album && !loading) generateImage();
@@ -77,7 +83,24 @@ function ResultContent() {
         <p className="text-center mt-8 text-[15px]">{filled >= 12 ? "(12) 완성" : "(save)"}</p>
         <p className="min-label text-center mt-1">스토리 크기(9:16) 이미지로 저장돼요</p>
 
-        <div className="mt-6">
+        <div className="flex justify-center gap-1.5 mt-5">
+          {RECAP_STYLES.map((s) => (
+            <button
+              key={s.id}
+              onClick={() => setStyle(s.id)}
+              className="min-label px-3 py-1.5 rounded-full"
+              style={
+                style === s.id
+                  ? { background: "var(--min-ink)", color: "var(--bone)" }
+                  : { boxShadow: "inset 0 0 0 1px var(--min-line)" }
+              }
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-5">
           {loading || generating ? (
             <p className="min-label text-center py-24">{loading ? "불러오는 중" : "이미지 만드는 중"}</p>
           ) : imageUrl ? (
